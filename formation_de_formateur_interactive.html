@@ -1,0 +1,1200 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Formation de formateur · Diaporama interactif</title>
+<style>
+  :root{
+    --bg:#FAFAF8; --ink:#2D2D2D; --muted:#8A8A8A;
+    --coral:#E8614A; --coral-soft:#F5C4BB; --rose:#F2C4CE;
+    --gold:#F5A623; --yellow:#FAE0A8;
+    --mint:#B8E0D2; --green:#3A7A65;
+    --violet:#5A50A0; --violet-soft:#C9C4E8;
+    --card-radius:18px;
+    --shadow:0 10px 30px rgba(45,45,45,.10);
+    --shadow-lg:0 18px 50px rgba(45,45,45,.16);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    background:var(--bg);color:var(--ink);
+    font-family:"Calibri","Segoe UI",system-ui,sans-serif;
+    overflow:hidden;
+  }
+  /* ---------- Stage ---------- */
+  #stage{
+    position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+    padding:clamp(8px,2vw,28px);
+  }
+  /* fixed 16:9 canvas that scales to fit */
+  #canvas{
+    position:relative;width:min(96vw,calc(92vh*16/9));aspect-ratio:16/9;
+    background:var(--bg);border-radius:22px;box-shadow:var(--shadow-lg);
+    overflow:hidden;
+  }
+  .slide{
+    position:absolute;inset:0;padding:5.2% 6%;
+    display:none;flex-direction:column;overflow:hidden;
+    opacity:0;transform:translateY(14px);
+    animation:none;
+  }
+  .slide.active{display:flex;opacity:1;transform:none;animation:in .45s cubic-bezier(.2,.8,.2,1) both}
+  @keyframes in{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+  .slide.active .stagger>*{opacity:0;animation:rise .5s cubic-bezier(.2,.8,.2,1) forwards}
+  .slide.active .stagger>*:nth-child(1){animation-delay:.10s}
+  .slide.active .stagger>*:nth-child(2){animation-delay:.18s}
+  .slide.active .stagger>*:nth-child(3){animation-delay:.26s}
+  .slide.active .stagger>*:nth-child(4){animation-delay:.34s}
+  .slide.active .stagger>*:nth-child(5){animation-delay:.42s}
+  .slide.active .stagger>*:nth-child(6){animation-delay:.50s}
+  @keyframes rise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+
+  /* blobs */
+  .blob{position:absolute;border-radius:50%;filter:blur(.3px);z-index:0;pointer-events:none}
+  .slide>*{position:relative;z-index:1}
+  .slide>.blob{position:absolute;z-index:0}
+
+  h1.title{font-size:clamp(20px,3.1vw,40px);font-weight:700;letter-spacing:.2px;margin-bottom:.5em}
+  .underline{width:120px;height:5px;border-radius:3px;background:var(--gold);margin-bottom:1.1em}
+  .sub{color:var(--muted);font-style:italic;font-size:clamp(11px,1.4vw,17px);margin-top:-.6em;margin-bottom:1.1em}
+
+  /* card grids */
+  .grid{display:grid;gap:2.2%;flex:1;min-height:0}
+  .grid .card{min-height:0}
+  .g2{grid-template-columns:1fr 1fr}
+  .g3{grid-template-columns:repeat(3,1fr)}
+  .g4{grid-template-columns:repeat(4,1fr)}
+  .g5{grid-template-columns:repeat(5,1fr)}
+  .card{
+    border-radius:var(--card-radius);padding:5% 5.5%;position:relative;overflow:hidden;
+    display:flex;flex-direction:column;box-shadow:var(--shadow);
+  }
+  .card .dot{position:absolute;top:10%;right:8%;width:clamp(22px,2.6vw,38px);height:clamp(22px,2.6vw,38px);
+    border-radius:50%;background:rgba(255,255,255,.45)}
+  .card .ico{font-size:clamp(20px,2.8vw,34px);line-height:1;margin-bottom:.35em}
+  .card h3{font-size:clamp(13px,1.7vw,21px);margin-bottom:.5em}
+  .card ul{list-style:none;display:flex;flex-direction:column;gap:.32em}
+  .card li{font-size:clamp(10px,1.28vw,15px);line-height:1.35;color:var(--ink);opacity:.92}
+  .card li::before{content:"·  ";color:var(--ink);opacity:.6}
+  .card .num{font-size:clamp(22px,3.2vw,40px);font-weight:700;line-height:1}
+
+  /* number badge list (objectifs, etc.) */
+  .rows{display:flex;flex-direction:column;gap:2.4%;flex:1;justify-content:center}
+  .row{display:flex;align-items:center;gap:18px;background:#fff;border-radius:14px;
+    padding:1.6% 2.2%;box-shadow:var(--shadow)}
+  .row .b{flex:none;width:clamp(30px,3.4vw,46px);height:clamp(30px,3.4vw,46px);border-radius:50%;
+    display:grid;place-items:center;font-weight:700;color:#fff;font-size:clamp(13px,1.6vw,20px)}
+  .row p{font-size:clamp(12px,1.5vw,18px)}
+
+  /* big quote */
+  .quote{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:1em}
+  .quote .big{font-size:clamp(18px,2.8vw,36px);font-weight:700;line-height:1.3;max-width:85%}
+  .quote .ask{color:var(--coral);font-size:clamp(14px,1.9vw,23px);font-style:italic}
+
+  /* atelier banner slides */
+  .atelier{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;padding:8% 9%}
+  .atelier .banner{position:absolute;top:-12%;left:50%;transform:translateX(-50%);
+    width:135%;height:34%;background:var(--coral);border-radius:50%}
+  .atelier h2{position:absolute;top:5.5%;left:0;right:0;text-align:center;color:#fff;
+    font-size:clamp(15px,2.2vw,27px);font-weight:700;z-index:2}
+  .atelier ul{list-style:none;display:flex;flex-direction:column;gap:1.1em;margin-top:6%}
+  .atelier li{font-size:clamp(12px,1.6vw,19px);line-height:1.4}
+  .atelier li::before{content:"—  ";color:var(--ink);opacity:.55}
+  .atelier .sline{margin-left:1.4em;opacity:.85}
+  .atelier .sline::before{content:"▸  ";color:var(--coral)}
+  .timer{position:absolute;bottom:9%;right:9%;background:var(--coral);color:#fff;
+    padding:.5em 1.1em;border-radius:30px;font-weight:700;font-size:clamp(11px,1.4vw,17px);
+    box-shadow:var(--shadow);z-index:2}
+  .atelier .softblob{position:absolute;bottom:-18%;right:-6%;width:42%;aspect-ratio:1;
+    background:var(--coral-soft);border-radius:50%;z-index:0}
+
+  /* letters row SMART / DESC */
+  .letters{display:flex;gap:3%;flex:1;align-items:center;justify-content:center}
+  .letter{flex:1;display:flex;flex-direction:column;align-items:center;gap:.6em;cursor:pointer}
+  .letter .circ{width:clamp(54px,8.5vw,118px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;
+    font-size:clamp(26px,4.6vw,62px);font-weight:700;box-shadow:var(--shadow);transition:transform .25s}
+  .letter:hover .circ{transform:translateY(-8px) scale(1.04)}
+  .letter .lab{font-weight:700;font-size:clamp(11px,1.45vw,18px)}
+  .letter .desc{font-size:clamp(9px,1.15vw,14px);color:var(--muted);text-align:center;
+    max-height:0;overflow:hidden;opacity:0;transition:.3s}
+  .letter.open .desc{max-height:60px;opacity:1}
+
+  /* escalier */
+  .stairs{display:flex;align-items:flex-end;gap:1.5%;flex:1;padding-bottom:3%}
+  .step{flex:1;border-radius:14px;display:flex;align-items:center;justify-content:center;text-align:center;
+    color:#fff;font-weight:700;padding:6%;font-size:clamp(10px,1.3vw,16px);box-shadow:var(--shadow)}
+
+  /* reveal hint pill */
+  .hint{position:absolute;bottom:3.5%;left:50%;transform:translateX(-50%);
+    font-size:clamp(9px,1.1vw,13px);color:var(--muted);display:flex;align-items:center;gap:6px;z-index:3}
+  .reveal-card{cursor:pointer;transition:transform .2s, box-shadow .2s}
+  .reveal-card .body{max-height:0;overflow:hidden;opacity:0;transition:max-height .4s ease, opacity .35s}
+  .reveal-card.open .body{max-height:300px;opacity:1}
+  .reveal-card .tap{font-size:clamp(9px,1.1vw,13px);opacity:.65;margin-top:auto;padding-top:.5em}
+  .reveal-card.open .tap{display:none}
+
+  /* title slide */
+  .cover{align-items:flex-start;justify-content:center}
+  .cover .kicker{letter-spacing:3px;color:var(--muted);font-weight:700;font-size:clamp(11px,1.5vw,17px);margin-bottom:1em}
+  .cover h1{font-size:clamp(26px,4.6vw,62px);font-weight:700;line-height:1.15}
+  .cover .uline{width:120px;height:5px;background:var(--gold);border-radius:3px;margin-top:.7em}
+
+  /* simple bullet slides */
+  .bullets{list-style:none;display:flex;flex-direction:column;gap:1.05em;flex:1;justify-content:center}
+  .bullets li{font-size:clamp(12px,1.6vw,20px);line-height:1.4;padding-left:1.4em;position:relative}
+  .bullets li::before{content:"—";position:absolute;left:0;color:var(--coral)}
+
+  .center-em{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:.7em}
+  .center-em .em{font-size:clamp(40px,7vw,90px)}
+
+  .pill-note{align-self:flex-start;background:var(--coral);color:#fff;border-radius:30px;
+    padding:.55em 1.2em;font-size:clamp(10px,1.3vw,15px);margin-top:1em;box-shadow:var(--shadow)}
+
+  /* pillar detail layout */
+  .pillar-body{display:flex;gap:4%;flex:1;min-height:0;align-items:center}
+  .pillar-def{flex:0 0 38%;justify-content:center}
+  .pillar-def .ico{font-size:clamp(24px,3.4vw,46px);margin-bottom:.4em}
+  .pillar-def p{font-size:clamp(11px,1.45vw,18px);line-height:1.45}
+  .pillar-levers{flex:1;display:flex;flex-direction:column;justify-content:center;min-width:0}
+  .pillar-levers h3{font-size:clamp(13px,1.6vw,20px);margin-bottom:.7em}
+  .pillar-levers ul{list-style:none;display:flex;flex-direction:column;gap:.55em}
+  .pillar-levers li{font-size:clamp(10px,1.35vw,16px);line-height:1.35;padding-left:1.3em;position:relative}
+  .pillar-levers li::before{content:"•";position:absolute;left:0;color:var(--coral);opacity:.7}
+  .pillar-levers .pill-note{margin-top:1.1em}
+
+  /* bilan compact cards */
+  .bilan .card{padding:4% 4%}
+  .bilan .ico{font-size:clamp(20px,2.6vw,34px);margin-bottom:.3em}
+  .bilan h3{font-size:clamp(11px,1.35vw,16px);line-height:1.25}
+
+  /* programme / timeline */
+  .prog{display:flex;flex-direction:column;gap:.55%;flex:1;min-height:0;justify-content:flex-start;padding-top:.5%}
+  .prog .slot{display:flex;align-items:center;gap:14px;background:#fff;border-radius:11px;
+    padding:.7% 1.8%;box-shadow:var(--shadow)}
+  .prog .slot.brk{background:transparent;box-shadow:none;padding:.15% 1.8%}
+  .prog .time{flex:none;width:clamp(74px,8.5vw,110px);font-weight:700;font-size:clamp(10px,1.32vw,16px);color:var(--ink)}
+  .prog .tag{flex:none;width:9px;height:clamp(20px,2.4vw,32px);border-radius:5px}
+  .prog .lab{font-size:clamp(10px,1.32vw,16px);line-height:1.2}
+  .prog .lab b{font-weight:700}
+  .prog .brk .lab{font-style:italic;color:var(--muted);font-size:clamp(9px,1.18vw,14px)}
+  .prog .brk .time{color:var(--muted);font-weight:600}
+  .prog .badge{margin-left:auto;flex:none;font-size:clamp(8px,1.05vw,12px);font-weight:700;
+    color:#fff;border-radius:20px;padding:.22em .75em}
+  .day-pill{display:inline-block;font-weight:700;color:#fff;border-radius:20px;
+    padding:.15em .8em;font-size:clamp(11px,1.4vw,16px);margin-right:.3em}
+
+  /* 7 étapes cascade */
+  .steps{display:flex;flex-direction:column;gap:.8%;flex:1;justify-content:center;padding:2% 0}
+  .step-item{display:flex;align-items:center;gap:16px;border-radius:10px;padding:1.2% 2.2%;
+    color:#fff;font-weight:700;font-size:clamp(13px,1.65vw,22px);box-shadow:var(--shadow);
+    animation:slideIn .5s cubic-bezier(.2,.8,.2,1) both;max-width:78%}
+  .step-item:nth-child(1){animation-delay:.05s}
+  .step-item:nth-child(2){animation-delay:.12s}
+  .step-item:nth-child(3){animation-delay:.19s}
+  .step-item:nth-child(4){animation-delay:.26s}
+  .step-item:nth-child(5){animation-delay:.33s}
+  .step-item:nth-child(6){animation-delay:.40s}
+  .step-item:nth-child(7){animation-delay:.47s}
+  @keyframes slideIn{from{opacity:0;transform:translateX(-30px)}to{opacity:1;transform:none}}
+  .step-item .num{flex:none;width:clamp(32px,3.5vw,44px);height:clamp(32px,3.5vw,44px);
+    border-radius:50%;background:rgba(255,255,255,.3);display:grid;place-items:center;
+    font-size:clamp(16px,2vw,26px);font-weight:700}
+
+  /* staircase 7 étapes */
+  .staircase{display:flex;flex-direction:column;gap:.35%;min-height:0}
+  .stair{color:#fff;font-weight:700;font-size:clamp(12px,1.55vw,21px);
+    padding:1% 2.2%;border-radius:12px;display:flex;align-items:center;gap:14px;
+    box-shadow:var(--shadow);max-width:78%;animation:stairStep .5s cubic-bezier(.2,.8,.2,1) both}
+  .stair:nth-child(1){animation-delay:.04s}
+  .stair:nth-child(2){animation-delay:.11s}
+  .stair:nth-child(3){animation-delay:.18s}
+  .stair:nth-child(4){animation-delay:.25s}
+  .stair:nth-child(5){animation-delay:.32s}
+  .stair:nth-child(6){animation-delay:.39s}
+  .stair:nth-child(7){animation-delay:.46s}
+  @keyframes stairStep{from{opacity:0;transform:translateX(-40px)}to{opacity:1;transform:none}}
+  .stair-num{flex:none;width:clamp(30px,3.2vw,40px);height:clamp(30px,3.2vw,40px);
+    border-radius:50%;background:rgba(255,255,255,.35);display:grid;place-items:center;
+    font-size:clamp(15px,1.9vw,24px);font-weight:700}
+  .stair-label{flex:1}
+
+  /* 5 principes tableau */
+  .principles-table{width:100%;border-collapse:collapse;margin-top:.5em;flex:1;display:flex;flex-direction:column}
+  .principles-table thead{flex:none}
+  .principles-table tbody{flex:1;display:flex;flex-direction:column;min-height:0}
+  .principles-table tr{display:flex;flex:1;border-bottom:1px solid rgba(45,45,45,.12)}
+  .principles-table td{flex:1;padding:.8% 1.4%;font-size:clamp(9px,1.15vw,14px);line-height:1.3;border-right:1px solid rgba(45,45,45,.12)}
+  .principles-table td:last-child{border-right:none}
+  .principles-table thead tr{background:#555;color:#fff;font-weight:700;font-size:clamp(10px,1.3vw,15px);text-transform:uppercase;letter-spacing:.3px}
+  .principles-table tbody tr:nth-child(odd){background:rgba(0,0,0,.02)}
+  .principles-table .ico{font-size:clamp(18px,2.6vw,32px);text-align:center;padding:.5% 0}
+  .principles-table strong{font-size:clamp(9px,1.25vw,15px)}
+
+  /* principes interactive */
+  .principles-interactive{display:flex;flex-direction:column;gap:1.2%;flex:1;justify-content:center}
+  .prin-card{background:#fff;border-radius:12px;padding:1.6% 2%;box-shadow:var(--shadow);cursor:pointer;transition:all .2s;border-left:5px solid var(--muted)}
+  .prin-card:hover{transform:translateY(-2px);box-shadow:0 12px 28px rgba(45,45,45,.14)}
+  .prin-header{display:flex;align-items:center;gap:12px;font-weight:700;font-size:clamp(11px,1.45vw,17px)}
+  .prin-ico{font-size:clamp(20px,2.8vw,36px);flex:none}
+  .prin-title{flex:1}
+  .prin-toggle{flex:none;width:clamp(24px,2.8vw,32px);height:clamp(24px,2.8vw,32px);border-radius:50%;background:var(--coral);color:#fff;display:grid;place-items:center;font-weight:700;font-size:clamp(12px,1.6vw,18px);transition:transform .3s}
+  .prin-card.open .prin-toggle{transform:rotate(45deg)}
+  .prin-content{padding:1.2% 0 0 clamp(32px,4.6vw,48px)}
+  .prin-text{font-size:clamp(10px,1.3vw,15px);line-height:1.4;color:var(--ink)}
+  .prin-card.open .prin-toggle{background:var(--green)}
+
+  /* phases de l'apprentissage */
+  .phases-grid{display:grid;grid-template-columns:1fr 1fr;gap:0.8%;flex:1;min-height:0;align-items:stretch;justify-items:stretch}
+  .phase-box{padding:1.2% 1.2%;border-radius:10px;color:${C.ink};font-weight:700;cursor:pointer;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;
+    transition:all .25s;box-shadow:0 4px 14px rgba(45,45,45,.12);min-height:0}
+  .phase-box:hover{transform:translateY(-3px);box-shadow:0 8px 24px rgba(45,45,45,.15)}
+  .phase-num{font-size:clamp(16px,2.4vw,32px);line-height:1;margin-bottom:.1em;font-weight:800}
+  .phase-title{font-size:clamp(9px,1.2vw,14px);line-height:1.1;margin-bottom:.15em;font-weight:700;text-transform:uppercase;letter-spacing:.2px}
+  .phase-desc{font-size:clamp(7px,.95vw,11px);line-height:1.2;opacity:.85}
+  .phase-box.hidden .phase-desc{max-height:0;overflow:hidden;opacity:0;margin:0}
+  .phase-box.active{border:2px solid ${C.coral};box-shadow:0 6px 20px rgba(232,97,74,.2)}
+
+  /* courbe phases */
+  .curve-container{width:100%;height:100%;position:relative;display:flex;align-items:flex-end;justify-content:space-between;padding:2% 4% 4% 4%;gap:3%}
+  .curve-svg{position:absolute;inset:2% 4% 4% 4%;z-index:0}
+  .phase-marker{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;z-index:1;text-align:center}
+  .phase-marker-num{font-size:clamp(20px,3.2vw,48px);font-weight:800;color:var(--ink);margin-bottom:.3em}
+  .phase-marker-title{font-size:clamp(10px,1.3vw,16px);font-weight:700;color:var(--ink);line-height:1.15;margin-bottom:.6em}
+  .phase-marker-dot{width:clamp(18px,2.4vw,32px);height:clamp(18px,2.4vw,32px);border-radius:50%;background:#fff;border:3px solid;box-shadow:0 2px 8px rgba(45,45,45,.15)}
+
+  /* ---------- Chrome (controls) ---------- */
+  #bar{position:fixed;left:0;right:0;bottom:0;height:54px;display:flex;align-items:center;
+    gap:14px;padding:0 18px;background:rgba(250,250,248,.86);backdrop-filter:blur(8px);
+    border-top:1px solid rgba(45,45,45,.08);z-index:50}
+  #bar button{border:none;background:#fff;color:var(--ink);width:38px;height:38px;border-radius:50%;
+    font-size:17px;cursor:pointer;box-shadow:var(--shadow);transition:transform .15s}
+  #bar button:hover{transform:translateY(-2px)}
+  #bar button:active{transform:scale(.94)}
+  #counter{font-weight:700;font-size:14px;min-width:74px;text-align:center}
+  #track{flex:1;height:6px;border-radius:3px;background:rgba(45,45,45,.10);position:relative;cursor:pointer}
+  #fill{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:var(--coral);width:0;transition:width .3s}
+  #title-mini{font-size:13px;color:var(--muted);max-width:24vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .chrome-btn{margin-left:auto}
+  /* progress dots hidden on small */
+  /* thumbnails overlay */
+  #thumbs{position:fixed;inset:0;background:rgba(45,45,45,.55);backdrop-filter:blur(6px);
+    z-index:60;display:none;padding:5vh 5vw;overflow:auto}
+  #thumbs.show{display:block}
+  #thumbs .gridT{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
+  .thumb{background:var(--bg);border-radius:10px;aspect-ratio:16/9;cursor:pointer;overflow:hidden;
+    position:relative;box-shadow:var(--shadow);border:3px solid transparent;transition:.15s}
+  .thumb:hover{transform:translateY(-3px)}
+  .thumb.cur{border-color:var(--coral)}
+  .thumb .tn{position:absolute;top:6px;left:8px;font-size:11px;font-weight:700;color:var(--muted)}
+  .thumb .tt{position:absolute;inset:auto 8px 8px 8px;font-size:11px;line-height:1.25;font-weight:700;
+    color:var(--ink);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  .thumb .swatch{position:absolute;top:0;left:0;right:0;height:34%}
+  #thumbs h2{color:#fff;margin-bottom:18px;font-size:20px}
+  #thumbs .close{position:fixed;top:18px;right:22px;color:#fff;font-size:30px;cursor:pointer;background:none;border:none}
+
+  /* quiz */
+  .quiz-wrap{flex:1;display:flex;flex-direction:column;gap:.8em;min-height:0}
+  .q-question{font-size:clamp(13px,1.8vw,22px);font-weight:700}
+  .q-progress{font-size:clamp(10px,1.3vw,15px);color:var(--muted)}
+  .q-options{display:grid;grid-template-columns:1fr 1fr;gap:2.5%;flex:1}
+  .q-opt{background:#fff;border-radius:14px;padding:3% 4%;cursor:pointer;font-size:clamp(11px,1.45vw,18px);
+    box-shadow:var(--shadow);display:flex;align-items:center;gap:12px;transition:.18s;border:3px solid transparent}
+  .q-opt:hover{transform:translateY(-3px)}
+  .q-opt .mk{flex:none;width:30px;height:30px;border-radius:50%;background:var(--bg);display:grid;place-items:center;font-weight:700;color:var(--coral)}
+  .q-opt.correct{border-color:var(--green);background:#EAF6F0}
+  .q-opt.correct .mk{background:var(--green);color:#fff}
+  .q-opt.wrong{border-color:var(--coral);background:#FCEDEA}
+  .q-opt.wrong .mk{background:var(--coral);color:#fff}
+  .q-opt.disabled{pointer-events:none}
+  .q-feedback{min-height:2.2em;font-size:clamp(11px,1.4vw,17px);font-style:italic;color:var(--green)}
+  .q-feedback.bad{color:var(--coral)}
+  .q-next{align-self:flex-end;background:var(--coral);color:#fff;border:none;border-radius:30px;
+    padding:.6em 1.5em;font-weight:700;cursor:pointer;font-size:clamp(11px,1.4vw,16px);box-shadow:var(--shadow);opacity:.4;pointer-events:none;transition:.2s}
+  .q-next.on{opacity:1;pointer-events:auto}
+  .q-result{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.6em;text-align:center}
+  .q-result .score{font-size:clamp(40px,7vw,86px);font-weight:700;color:var(--coral)}
+  .q-result button{background:var(--green);color:#fff;border:none;border-radius:30px;padding:.6em 1.5em;font-weight:700;cursor:pointer;font-size:clamp(11px,1.4vw,16px);box-shadow:var(--shadow)}
+
+  /* mode badge */
+  #mode{position:fixed;top:14px;left:50%;transform:translateX(-50%);background:#fff;border-radius:30px;
+    padding:.35em 1em;font-size:12px;font-weight:700;color:var(--muted);box-shadow:var(--shadow);z-index:40;
+    opacity:0;transition:opacity .3s;pointer-events:none}
+  #mode.show{opacity:1}
+
+  @media (max-width:640px){
+    #title-mini{display:none}
+    .card{padding:6% 6%}
+  }
+</style>
+</head>
+<body>
+<div id="mode"></div>
+<div id="stage"><div id="canvas" tabindex="0"></div></div>
+
+<div id="bar">
+  <button id="prev" title="Précédent (←)">‹</button>
+  <span id="counter">1 / 35</span>
+  <button id="next" title="Suivant (→)">›</button>
+  <div id="track"><div id="fill"></div></div>
+  <span id="title-mini"></span>
+  <button id="grid" class="chrome-btn" title="Vue d'ensemble (G)">▦</button>
+  <button id="full" title="Plein écran (F)">⤢</button>
+</div>
+
+<div id="thumbs">
+  <button class="close" id="closeThumbs">×</button>
+  <h2>Vue d'ensemble — cliquez une diapo</h2>
+  <div class="gridT" id="thumbGrid"></div>
+</div>
+
+<script>
+/* ============ SLIDE DEFINITIONS ============ */
+const C = { coral:'#E8614A',coralSoft:'#F5C4BB',rose:'#F2C4CE',gold:'#F5A623',
+  yellow:'#FAE0A8',mint:'#B8E0D2',green:'#3A7A65',violet:'#5A50A0',violetSoft:'#C9C4E8' };
+
+// helpers to build slide HTML
+const esc = s => s;
+function blobs(list){return list.map(b=>{
+  const wPct=parseFloat(b.s); const hPct=wPct*16/9; // canvas is 16:9 so equal px => h% = w%*16/9
+  return `<span class="blob" style="background:${b.c};width:${wPct}%;height:${hPct}%;top:${b.t};left:${b.l};opacity:${b.o??1}"></span>`;
+}).join('')}
+
+const slides = [
+  // 1 cover
+  { title:'Couverture', sw:C.coralSoft, html:`
+    ${blobs([{c:C.coralSoft,s:'18%',t:'-6%',l:'-4%'},{c:C.yellow,s:'17%',t:'-7%',l:'82%'},{c:C.mint,s:'17%',t:'80%',l:'-4%'},{c:C.violetSoft,s:'18%',t:'78%',l:'84%'},{c:C.rose,s:'10%',t:'86%',l:'46%',o:.6}])}
+    <div class="slide-inner cover" style="flex:1;display:flex;flex-direction:column;justify-content:center">
+      <div class="kicker">FORMATION DE FORMATEUR · 2 JOURS</div>
+      <h1>Concevoir, animer<br>et évaluer une séquence<br>de formation</h1>
+      <div class="uline"></div>
+    </div>`},
+
+  // 2 objectifs (number rows)
+  { title:'Objectifs pédagogiques', sw:C.mint, html:`
+    ${blobs([{c:C.mint,s:'20%',t:'-7%',l:'84%'}])}
+    <h1 class="title">Objectifs pédagogiques</h1><div class="underline"></div>
+    <div class="rows stagger">
+      ${[['Construire un scénario pédagogique adapté',C.coral],
+         ['Choisir des méthodes et techniques d\'animation cohérentes',C.gold],
+         ['Séquencer une formation pour optimiser l\'apprentissage',C.green],
+         ['Adapter l\'animation au groupe',C.violet],
+         ['Évaluer les apprentissages',C.coral]]
+        .map((o,i)=>`<div class="row"><span class="b" style="background:${o[1]}">${i+1}</span><p>${o[0]}</p></div>`).join('')}
+    </div>`},
+
+  // 5 infos pratiques (2 cards)
+  { title:'Infos pratiques', sw:C.yellow, html:`
+    ${blobs([{c:C.yellow,s:'22%',t:'74%',l:'-6%'}])}
+    <h1 class="title">Infos pratiques</h1><div class="underline"></div>
+    <div class="grid g2 stagger">
+      <div class="card" style="background:${C.yellow}"><span class="dot"></span><div class="ico"><svg style="display:inline-block;vertical-align:middle;width:1em;height:1em" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8" fill="none" stroke="#333" stroke-width="1.8"/><line x1="10" y1="10" x2="10" y2="5" stroke="#333" stroke-width="1.8" stroke-linecap="round"/><line x1="10" y1="10" x2="14" y2="12" stroke="#333" stroke-width="1.8" stroke-linecap="round"/></svg></div><h3 style="color:${C.gold}">Horaires</h3>
+        <ul><li>Début et fin de journée</li><li>Pauses matin et après-midi</li><li>Déjeuner</li></ul></div>
+      <div class="card" style="background:${C.mint}"><span class="dot"></span><div class="ico"><svg style="display:inline-block;vertical-align:middle;width:1em;height:1em" viewBox="0 0 20 20"><rect x="5" y="3" width="10" height="14" rx="1.5" fill="none" stroke="#333" stroke-width="1.8"/><line x1="7" y1="7" x2="13" y2="7" stroke="#333" stroke-width="1.5"/><line x1="7" y1="10" x2="13" y2="10" stroke="#333" stroke-width="1.5"/><line x1="7" y1="13" x2="11" y2="13" stroke="#333" stroke-width="1.5"/></svg></div><h3 style="color:${C.green}">Organisation</h3>
+        <ul><li>Règles de fonctionnement</li><li>Questions logistiques</li><li>Matériel disponible</li></ul></div>
+    </div>`},
+
+  // 4 contrat social (bullets) — interactive reveal as chips
+  { title:'Contrat social', sw:C.violetSoft, html:`
+    ${blobs([{c:C.violetSoft,s:'24%',t:'-8%',l:'78%'}])}
+    <h1 class="title">Contrat social</h1><div class="underline"></div>
+    <div class="grid g3 stagger" style="grid-auto-rows:1fr">
+      ${['Respect & écoute','Bienveillance','Participation active','Droit à l\'erreur','Confidentialité','Ponctualité']
+        .map((t,i)=>`<div class="card" style="background:${[C.coralSoft,C.yellow,C.mint,C.violetSoft,C.rose,C.coralSoft][i]};align-items:center;justify-content:center"><h3 style="text-align:center">${t}</h3></div>`).join('')}
+    </div>`},
+
+  // 6 présentation croisée
+  { title:'Présentation croisée', sw:C.rose, html:`
+    ${blobs([{c:C.rose,s:'20%',t:'72%',l:'82%'}])}
+    <h1 class="title">Présentation croisée</h1>
+    <div class="sub">En binôme · 3 min d'échange + 1 min de restitution</div>
+    <div class="grid g4 stagger">
+      ${[['Fonction actuelle',C.coral],['Expérience de formateur',C.gold],['Contexte',C.green],['Attentes',C.violet]]
+        .map((o,i)=>`<div class="card" style="background:${[C.coralSoft,C.yellow,C.mint,C.violetSoft][i]}"><span class="num" style="color:${o[1]}">${i+1}</span><h3 style="margin-top:.3em">${o[0]}</h3></div>`).join('')}
+    </div>`},
+
+  // 3 programme jour 1
+  { title:'Programme · Jour 1', sw:C.coralSoft, html:`
+    ${blobs([{c:C.coralSoft,s:'15%',t:'-6%',l:'85%'}])}
+    <h1 class="title"><span class="day-pill" style="background:${C.coral}">Jour 1</span> Concevoir une séquence</h1><div class="underline"></div>
+    <div class="prog stagger">
+      ${[['9h00','Accueil, cadrage & contrat de groupe',C.coral],
+         ['9h30','Posture du formateur & adulte apprenant',C.gold],
+         ['10h45','Pause',null],
+         ['11h00','Les 4 piliers de l\'apprentissage (Dehaene)',C.green],
+         ['12h30','Déjeuner',null],
+         ['13h30','Objectifs pédagogiques & méthode SMART',C.violet],
+         ['14h30','Atelier 1 · Écrire un objectif',C.coral,'atelier'],
+         ['15h15','Pause',null],
+         ['15h30','Démarches & choix de méthode · Atelier 2',C.gold,'atelier'],
+         ['16h30','Clôture du jour 1',C.green]]
+        .map(s=> s[2]===null
+          ? `<div class="slot brk"><span class="time">${s[0].replace(/[^0-9h]/g,'')||''}</span><span class="lab">${s[1]}</span></div>`
+          : `<div class="slot"><span class="time">${s[0]}</span><span class="tag" style="background:${s[2]}"></span><span class="lab">${s[1]}</span>${s[3]?`<span class="badge" style="background:${s[2]}">Atelier</span>`:''}</div>`
+        ).join('')}
+    </div>`},
+
+  // 4 programme jour 2
+  { title:'Programme · Jour 2', sw:C.violetSoft, html:`
+    ${blobs([{c:C.violetSoft,s:'15%',t:'78%',l:'-5%'}])}
+    <h1 class="title"><span class="day-pill" style="background:${C.violet}">Jour 2</span> Animer & évaluer</h1><div class="underline"></div>
+    <div class="prog stagger">
+      ${[['9h00','Réveil pédagogique & retour sur J1',C.coral],
+         ['9h30','Techniques d\'animation efficaces',C.gold],
+         ['10h45','Pause',null],
+         ['11h00','Évaluer les apprentissages · Atelier 3',C.green,'atelier'],
+         ['12h30','Déjeuner',null],
+         ['13h30','Atelier fil rouge · Scénario complet',C.violet,'atelier'],
+         ['14h45','Pause',null],
+         ['15h00','Micro-animations & feedback',C.coral,'atelier'],
+         ['16h00','Situations difficiles & méthode DESC',C.gold],
+         ['16h30','Bilan & évaluation de la formation',C.green]]
+        .map(s=> s[2]===null
+          ? `<div class="slot brk"><span class="time">${s[0].replace(/[^0-9h]/g,'')||''}</span><span class="lab">${s[1]}</span></div>`
+          : `<div class="slot"><span class="time">${s[0]}</span><span class="tag" style="background:${s[2]}"></span><span class="lab">${s[1]}</span>${s[3]?`<span class="badge" style="background:${s[2]}">Atelier</span>`:''}</div>`
+        ).join('')}
+    </div>`},
+
+  // 6 quote
+  { title:'Qu\'est-ce qu\'un bon formateur ?', sw:C.coral, html:`
+    ${blobs([{c:C.coralSoft,s:'22%',t:'-7%',l:'-5%'},{c:C.violetSoft,s:'20%',t:'74%',l:'84%'}])}
+    <div class="quote stagger" style="flex:1">
+      <div class="big">« Le formateur n'est pas seulement expert du contenu. Il crée les conditions de l'apprentissage. »</div>
+      <div class="ask">« Qu'est-ce qu'un bon formateur ? »</div>
+    </div>`},
+
+  // 5 les 7 étapes pour bien démarrer
+  { title:'Les 7 étapes pour bien démarrer une formation', sw:C.gold, html:`
+    ${blobs([{c:C.mint,s:'20%',t:'-8%',l:'84%'}])}
+    <div style="position:relative;flex:1;display:flex;flex-direction:column;justify-content:center;min-height:0">
+      <h1 class="title" style="position:relative;z-index:2;margin-bottom:.4em">Les 7 étapes pour bien démarrer</h1>
+      <div class="underline" style="position:relative;z-index:2"></div>
+      <div class="staircase stagger" style="position:relative;z-index:1;display:flex;flex-direction:column;gap:.35%">
+        ${[['Accueil',C.coral,0],
+           ['Présentation animateur',C.rose,1],
+           ['Organisation matérielle',C.gold,2],
+           ['Règles de vie',C.yellow,3],
+           ['Présentation des participants',C.green,4],
+           ['Recueil des attentes',C.mint,5],
+           ['Présentation du programme',C.green,6]]
+          .map((s,i)=>`<div class="stair" style="background:${s[1]};margin-left:${i*10}%">
+            <span class="stair-num">${i+1}</span>
+            <span class="stair-label">${s[0]}</span>
+          </div>`).join('')}
+      </div>
+    </div>`},
+
+  // 7 attitudes (3 cards)
+  { title:'Attitudes clés du formateur', sw:C.yellow, html:`
+    <h1 class="title">Attitudes clés du formateur</h1><div class="underline"></div>
+    <div class="grid g3 stagger">
+      <div class="card" style="background:${C.yellow}"><span class="dot"></span><h3 style="color:${C.gold}">Directivité</h3><ul><li>Cadrer la progression</li><li>Tenir le fil pédagogique</li><li>Gérer le temps</li></ul></div>
+      <div class="card" style="background:${C.coralSoft}"><span class="dot"></span><h3 style="color:${C.coral}">Souplesse</h3><ul><li>S'adapter au groupe</li><li>Reformuler</li><li>Rebondir</li></ul></div>
+      <div class="card" style="background:${C.mint}"><span class="dot"></span><h3 style="color:${C.green}">Facilitation</h3><ul><li>Créer du lien</li><li>Valoriser</li><li>Faire émerger</li></ul></div>
+    </div>`},
+
+  // 8 les 5 principes clés de l'andragogie
+  { title:'Les 5 principes clés de l\'andragogie', sw:C.coralSoft, html:`
+    ${blobs([{c:C.coralSoft,s:'20%',t:'-8%',l:'82%'}])}
+    <h1 class="title">Les 5 principes clés de l'andragogie</h1><div class="underline"></div>
+    <div class="principles-interactive stagger">
+      ${[
+        {prin:'Concept de soi',ico:'<svg style="display:inline-block;vertical-align:middle;width:1em;height:1em" viewBox="0 0 20 20"><circle cx="10" cy="5" r="3" fill="none" stroke="#333" stroke-width="1.8"/><path d="M 3 18 Q 3 12 10 12 Q 17 12 17 18" fill="none" stroke="#333" stroke-width="1.8"/></svg>',app:'Conscience de son identité et de son auto-responsabilité pour diriger sa vie : l\'impliquer.'},
+        {prin:'Expérience de l\'adulte',ico:'<svg style="display:inline-block;vertical-align:middle;width:1em;height:1em" viewBox="0 0 20 20"><rect x="3" y="7" width="14" height="10" rx="1.5" fill="none" stroke="#333" stroke-width="1.8"/><path d="M 7 7 L 7 5 Q 7 3 10 3 Q 13 3 13 5 L 13 7" fill="none" stroke="#333" stroke-width="1.5"/><line x1="3" y1="12" x2="17" y2="12" stroke="#333" stroke-width="1.2"/></svg>',app:'L\'adulte apprenant n\'est pas une page blanche, il a des acquis de par son expérience : favoriser partage et échanges.'},
+        {prin:'Volonté d\'apprentissage',ico:'<svg style="display:inline-block;vertical-align:middle;width:1em;height:1em" viewBox="0 0 20 20"><path d="M 4 16 L 12 8 Q 11 5 13 3 Q 16 3 17 5 L 14 8 L 15 9 L 18 6 Q 18 9 15 11 L 7 19 Z" fill="none" stroke="#333" stroke-width="1.5" stroke-linejoin="round"/></svg>',app:'Recherche d\'un impact immédiat dans son quotidien professionnel ou personnel : mobiliser les bons outils.'},
+        {prin:'Orientation de l\'apprentissage',ico:'<svg style="display:inline-block;vertical-align:middle;width:1em;height:1em" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7" fill="none" stroke="#333" stroke-width="1.5"/><circle cx="10" cy="10" r="4" fill="none" stroke="#333" stroke-width="1.5"/><circle cx="10" cy="10" r="1.5" fill="#333"/></svg>',app:'La formation doit permettre de résoudre les obstacles rencontrés : fournir des apports ciblés sur les problématiques des apprenants.'},
+        {prin:'Auto-motivation',ico:'<svg style="display:inline-block;vertical-align:middle;width:1em;height:1em" viewBox="0 0 20 20"><path d="M 11 2 L 5 11 L 9 11 L 8 18 L 15 9 L 11 9 Z" fill="none" stroke="#333" stroke-width="1.5" stroke-linejoin="round"/></svg>',app:'La motivation à apprendre de l\'adulte ne vient pas de l\'extérieur: elle participe au processus d\'apprentissage.'}
+      ].map((item,i)=>`
+        <div class="prin-card" data-idx="${i}">
+          <div class="prin-header">
+            <span class="prin-ico">${item.ico}</span>
+            <span class="prin-title">${item.prin}</span>
+            <span class="prin-toggle">+</span>
+          </div>
+          <div class="prin-content" style="max-height:0;overflow:hidden;opacity:0;transition:all .35s cubic-bezier(.2,.8,.2,1)">
+            <div class="prin-text">${item.app}</div>
+          </div>
+        </div>
+      `).join('')}
+    </div>
+    <div style="font-size:clamp(9px,1.1vw,13px);color:var(--muted);text-align:center;margin-top:.5em">☝ Cliquez sur chaque principe pour découvrir son application</div>`},
+
+  // 9 adulte apprenant (4 cards) — ancienne slide 8 déplacée
+  { title:'Spécificités de l\'adulte apprenant', sw:C.coralSoft, html:`
+    <h1 class="title">Spécificités de l'adulte apprenant</h1><div class="underline"></div>
+    <div class="grid g4 stagger">
+      <div class="card" style="background:${C.coralSoft}"><span class="dot"></span><h3 style="color:${C.coral}"><svg style="display:inline-block;vertical-align:middle;width:1em;height:1em" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7" fill="none" stroke="#333" stroke-width="1.5"/><circle cx="10" cy="10" r="4" fill="none" stroke="#333" stroke-width="1.5"/><circle cx="10" cy="10" r="1.5" fill="#333"/></svg> Sens</h3><ul><li>Savoir pourquoi</li><li>Utilité perçue</li><li>Lien au réel</li></ul></div>
+      <div class="card" style="background:${C.yellow}"><span class="dot"></span><h3 style="color:${C.gold}"><svg style="display:inline-block;vertical-align:middle;width:1em;height:1em" viewBox="0 0 20 20"><circle cx="7" cy="7" r="4" fill="none" stroke="#333" stroke-width="1.8"/><line x1="11" y1="11" x2="18" y2="18" stroke="#333" stroke-width="1.8" stroke-linecap="round"/><line x1="15" y1="15" x2="17" y2="13" stroke="#333" stroke-width="1.5" stroke-linecap="round"/></svg> Autonomie</h3><ul><li>Agir à son rythme</li><li>Choisir</li><li>Responsabilité</li></ul></div>
+      <div class="card" style="background:${C.violetSoft}"><span class="dot"></span><h3 style="color:${C.violet}"><svg style="display:inline-block;vertical-align:middle;width:1em;height:1em" viewBox="0 0 20 20"><path d="M 6 4 L 14 4 L 13 10 Q 10 13 7 10 Z" fill="none" stroke="#333" stroke-width="1.8" stroke-linejoin="round"/><line x1="10" y1="13" x2="10" y2="16" stroke="#333" stroke-width="1.8"/><line x1="7" y1="16" x2="13" y2="16" stroke="#333" stroke-width="1.8" stroke-linecap="round"/></svg> Reconnaissance</h3><ul><li>Valider l'expérience</li><li>Nommer les acquis</li></ul></div>
+      <div class="card" style="background:${C.mint}"><span class="dot"></span><h3 style="color:${C.green}"><svg style="display:inline-block;vertical-align:middle;width:1em;height:1em" viewBox="0 0 20 20"><path d="M 11 2 L 5 11 L 9 11 L 8 18 L 15 9 L 11 9 Z" fill="none" stroke="#333" stroke-width="1.5" stroke-linejoin="round"/></svg> Utilité immédiate</h3><ul><li>Transférable</li><li>Praticable dès demain</li></ul></div>
+    </div>`},
+
+  // 10 piliers overview (interactive reveal cards)
+  { title:'Les 4 piliers de l\'apprentissage', sw:C.mint, html:`
+    ${blobs([{c:C.mint,s:'22%',t:'-8%',l:'82%'}])}
+    <h1 class="title">Les 4 piliers de l'apprentissage</h1>
+    <div class="sub">D'après Stanislas Dehaene · les conditions neuro-cognitives d'un apprentissage efficace</div>
+    <div class="grid g4 stagger">
+      ${[['<svg style="display:inline-block;vertical-align:middle;width:1em;height:1em" viewBox="0 0 20 20"><path d="M 2 10 Q 10 3 18 10 Q 10 17 2 10" fill="none" stroke="#333" stroke-width="1.8"/><circle cx="10" cy="10" r="3" fill="none" stroke="#333" stroke-width="1.5"/><circle cx="10" cy="10" r="1" fill="#333"/></svg>','1','Attention','Canaliser le focus',C.coralSoft,C.coral],
+         ['<svg style="display:inline-block;vertical-align:middle;width:1em;height:1em" viewBox="0 0 20 20"><path d="M 10 2 Q 16 6 16 12 L 10 18 L 4 12 Q 4 6 10 2" fill="none" stroke="#333" stroke-width="1.8" stroke-linejoin="round"/><circle cx="10" cy="9" r="2" fill="none" stroke="#333" stroke-width="1.5"/></svg>','2','Engagement actif','Apprendre en faisant',C.yellow,C.gold],
+         ['<svg style="display:inline-block;vertical-align:middle;width:1em;height:1em" viewBox="0 0 20 20"><path d="M 3 4 L 17 4 L 17 13 L 10 13 L 6 17 L 6 13 L 3 13 Z" fill="none" stroke="#333" stroke-width="1.8" stroke-linejoin="round"/></svg>','3','Retour d\'info','Corriger pour progresser',C.mint,C.green],
+         ['<svg style="display:inline-block;vertical-align:middle;width:1em;height:1em" viewBox="0 0 20 20"><rect x="3" y="3" width="14" height="14" rx="2" fill="none" stroke="#333" stroke-width="1.8"/><rect x="6" y="3" width="8" height="6" fill="none" stroke="#333" stroke-width="1.2"/><rect x="6" y="12" width="8" height="5" rx="1" fill="none" stroke="#333" stroke-width="1.2"/></svg>','4','Consolidation','Ancrer dans la durée',C.violetSoft,C.violet]]
+        .map(p=>`<div class="card" style="background:${p[4]}"><span class="dot"></span><div class="ico">${p[0]}</div><span class="num" style="color:${p[5]}">${p[1]}</span><h3 style="margin-top:.25em">${p[2]}</h3><ul><li>${p[3]}</li></ul></div>`).join('')}
+    </div>
+    <div class="hint">↓ les 4 prochaines diapos détaillent chaque pilier</div>`},
+
+  // 10-13 pillar details (reveal)
+  pillarDetail('1','Attention','<svg style="display:inline-block;vertical-align:middle;width:1em;height:1em" viewBox="0 0 20 20"><path d="M 2 10 Q 10 3 18 10 Q 10 17 2 10" fill="none" stroke="#333" stroke-width="1.8"/><circle cx="10" cy="10" r="3" fill="none" stroke="#333" stroke-width="1.5"/><circle cx="10" cy="10" r="1" fill="#333"/></svg>',C.coralSoft,C.coral,
+    'Sans attention dirigée, l\'information n\'est pas traitée. Le cerveau ne retient que ce sur quoi il se concentre.',
+    ['Annoncer un objectif clair en ouverture','Limiter chaque apport à 15 min maximum','Alterner les formats pour relancer le focus','Réveils pédagogiques après les pauses','Réduire les distractions visuelles et sonores'],
+    'Dans cette formation : agenda visuel, séquences courtes, réveils.'),
+
+  pillarDetail('2','Engagement actif','<svg style="display:inline-block;vertical-align:middle;width:1em;height:1em" viewBox="0 0 20 20"><path d="M 10 2 Q 16 6 16 12 L 10 18 L 4 12 Q 4 6 10 2" fill="none" stroke="#333" stroke-width="1.8" stroke-linejoin="round"/><circle cx="10" cy="9" r="2" fill="none" stroke="#333" stroke-width="1.5"/></svg>',C.yellow,C.gold,
+    'On apprend en faisant, pas en écoutant passivement. Le cerveau mémorise mieux ce qu\'il produit lui-même.',
+    ['Questionnement ouvert plutôt qu\'exposé','Travail en sous-groupes','Études de cas et mises en situation','Production concrète à chaque étape','Jeux et quiz pour tester activement'],
+    'Dans cette formation : ateliers fil rouge, micro-animations, débats.'),
+
+  pillarDetail('3','Retour d\'information','<svg style="display:inline-block;vertical-align:middle;width:1em;height:1em" viewBox="0 0 20 20"><path d="M 3 4 L 17 4 L 17 13 L 10 13 L 6 17 L 6 13 L 3 13 Z" fill="none" stroke="#333" stroke-width="1.8" stroke-linejoin="round"/></svg>',C.mint,C.green,
+    'Le cerveau a besoin de savoir s\'il se trompe. L\'erreur signalée et corrigée est le moteur de l\'apprentissage.',
+    ['Feedback immédiat après chaque activité','Débriefing structuré (faits → analyse)','Grilles d\'observation entre pairs','Erreur valorisée comme information','Auto-évaluation guidée'],
+    'Dans cette formation : grille d\'observation, feedback après chaque passage.'),
+
+  pillarDetail('4','Consolidation','<svg style="display:inline-block;vertical-align:middle;width:1em;height:1em" viewBox="0 0 20 20"><rect x="3" y="3" width="14" height="14" rx="2" fill="none" stroke="#333" stroke-width="1.8"/><rect x="6" y="3" width="8" height="6" fill="none" stroke="#333" stroke-width="1.2"/><rect x="6" y="12" width="8" height="5" rx="1" fill="none" stroke="#333" stroke-width="1.2"/></svg>',C.violetSoft,C.violet,
+    'Un savoir se fixe par la répétition espacée et le réemploi. Sans consolidation, l\'oubli efface l\'essentiel.',
+    ['Restitution synthétique après les pauses','Schémas et supports à emporter','Réemploi en contexte réel rapidement','Reprise espacée (J+7, J+30)','Verbaliser ce qu\'on retient'],
+    'Dans cette formation : fiches de synthèse, bilan, suivi post-formation.'),
+
+  // 15 phases de l'apprentissage (Maslow)
+  { title:'Les phases de l\'apprentissage (Maslow)', sw:C.gold, html:`
+    ${blobs([{c:C.mint,s:'18%',t:'-7%',l:'86%'}])}
+    <h1 class="title">Les phases de l'apprentissage (Maslow)</h1>
+    <div style="flex:1;min-height:0;display:flex;align-items:center;justify-content:center;position:relative">
+      <svg style="position:absolute;inset:1%;z-index:0;pointer-events:none" viewBox="0 0 1000 600" preserveAspectRatio="none">
+        <defs>
+          <marker id="arrowhead" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#E8614A" />
+          </marker>
+        </defs>
+        <path d="M 580 80 Q 700 40 820 80" stroke="#E8614A" stroke-width="2.5" fill="none" marker-end="url(#arrowhead)" stroke-dasharray="4,4" opacity="0.5"/>
+        <path d="M 880 350 Q 920 450 880 550" stroke="#E8614A" stroke-width="2.5" fill="none" marker-end="url(#arrowhead)" stroke-dasharray="4,4" opacity="0.5"/>
+        <path d="M 420 580 Q 300 620 180 580" stroke="#E8614A" stroke-width="2.5" fill="none" marker-end="url(#arrowhead)" stroke-dasharray="4,4" opacity="0.5"/>
+        <path d="M 120 350 Q 80 250 120 80" stroke="#E8614A" stroke-width="2.5" fill="none" marker-end="url(#arrowhead)" stroke-dasharray="4,4" opacity="0.5"/>
+      </svg>
+      
+      <div style="width:98%;height:100%;display:flex;flex-direction:column;position:relative;z-index:1">
+        <div class="phases-grid stagger">
+          <div class="phase-box" style="background:${C.yellow}" data-phase="1">
+            <div class="phase-num">1</div>
+            <div class="phase-title">INCOMPÉTENCE<br>INCONSCIENTE</div>
+            <div class="phase-desc">Je ne sais pas que je ne sais pas.</div>
+          </div>
+          <div class="phase-box" style="background:${C.violetSoft}" data-phase="2">
+            <div class="phase-num">2</div>
+            <div class="phase-title">INCOMPÉTENCE<br>CONSCIENTE</div>
+            <div class="phase-desc">Je sais que je ne sais pas<br>→ prise de conscience</div>
+          </div>
+          <div class="phase-box" style="background:${C.mint}" data-phase="4">
+            <div class="phase-num">4</div>
+            <div class="phase-title">COMPÉTENCE<br>INCONSCIENTE</div>
+            <div class="phase-desc">Je ne sais pas que je sais<br>→ automatisme, expertise</div>
+          </div>
+          <div class="phase-box" style="background:${C.rose}" data-phase="3">
+            <div class="phase-num">3</div>
+            <div class="phase-title">COMPÉTENCE<br>CONSCIENTE</div>
+            <div class="phase-desc">Je sais que je sais<br>→ attention, effort, répétition</div>
+          </div>
+        </div>
+        <div style="text-align:center;font-size:clamp(8px,1vw,12px);color:var(--muted);margin-top:.8em">
+          <a href="https://www.cac-formations-blog.net/2017/06/les-4-phases-de-l-apprentissage-professionnel-selon-maslow.html" target="_blank" style="color:var(--muted);text-decoration:none;border-bottom:1px solid var(--muted)">www.cac-formations-blog.net/2017/06/les-4-phases-de-l-apprentissage-professionnel-selon-maslow.html</a>
+        </div>
+      </div>
+    </div>`},
+
+  // 16 courbe des phases de l'apprentissage
+  { title:'Courbe des phases de l\'apprentissage', sw:C.mint, html:`
+    ${blobs([{c:C.coralSoft,s:'18%',t:'-7%',l:'85%'}])}
+    <h1 class="title">Les 4 phases de l'apprentissage</h1>
+    <div style="flex:1;min-height:0;display:flex;align-items:flex-end;justify-content:center;padding:0 2% 3% 2%;position:relative">
+      
+      <!-- fl&egrave;che de progression en arri&egrave;re-plan -->
+      <svg style="position:absolute;bottom:8%;left:4%;right:4%;height:85%;z-index:0;pointer-events:none" viewBox="0 0 1000 500" preserveAspectRatio="none">
+        <!-- courbe de progression -->
+        <path d="M 60 440 Q 300 350 500 200 T 940 60" stroke="${C.gold}" stroke-width="4" fill="none" stroke-linecap="round" stroke-dasharray="12,8" opacity="0.35"/>
+        <!-- fl&egrave;che au bout -->
+        <path d="M 920 72 L 940 60 L 928 50" stroke="${C.gold}" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="0.35"/>
+      </svg>
+
+      <!-- les 4 marches -->
+      <div style="display:flex;align-items:flex-end;gap:1.5%;width:100%;height:95%;position:relative;z-index:1">
+        
+        <!-- Phase 1 -->
+        <div style="flex:1;height:40%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;text-align:center;background:${C.yellow};border-radius:12px 12px 0 0;padding:1.5% 1%;box-shadow:0 -4px 16px rgba(0,0,0,.06);position:relative">
+          <!-- personnage au-dessus de la marche -->
+          <svg width="80" height="90" viewBox="0 0 80 100" style="position:absolute;top:-95px;left:50%;transform:translateX(-50%)">
+            <text x="5" y="20" font-size="28" font-weight="900" fill="${C.gold}" font-family="serif">1</text>
+            <circle cx="50" cy="22" r="12" fill="none" stroke="#333" stroke-width="2.5"/>
+            <path d="M 45 20 Q 47 18 49 20" stroke="#333" stroke-width="2" fill="none" stroke-linecap="round"/>
+            <path d="M 51 20 Q 53 18 55 20" stroke="#333" stroke-width="2" fill="none" stroke-linecap="round"/>
+            <path d="M 45 27 Q 50 30 55 27" stroke="#333" stroke-width="2" fill="none" stroke-linecap="round"/>
+            <line x1="50" y1="34" x2="50" y2="58" stroke="#333" stroke-width="2.5"/>
+            <path d="M 50 42 Q 38 48 34 54" stroke="#333" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+            <path d="M 50 42 Q 62 48 66 54" stroke="#333" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+            <line x1="50" y1="58" x2="40" y2="85" stroke="#333" stroke-width="2.5" stroke-linecap="round"/>
+            <line x1="50" y1="58" x2="60" y2="85" stroke="#333" stroke-width="2.5" stroke-linecap="round"/>
+            <text x="65" y="15" font-size="10" fill="${C.gold}">&#9835;</text>
+          </svg>
+          <div style="font-size:clamp(8px,1.1vw,12px);font-weight:800;color:#333;text-transform:uppercase;letter-spacing:.3px;line-height:1.15;margin-bottom:.3em">Incomp&eacute;tence<br>Inconsciente</div>
+          <div style="background:rgba(255,255,255,.7);border:2px solid #333;border-radius:10px;padding:.3em .5em;font-size:clamp(7px,.95vw,10px);font-style:italic;color:#333">&laquo; Je ne sais pas que<br>je ne sais pas &raquo;</div>
+        </div>
+        
+        <!-- Phase 2 -->
+        <div style="flex:1;height:58%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;text-align:center;background:${C.violetSoft};border-radius:12px 12px 0 0;padding:1.5% 1%;box-shadow:0 -4px 16px rgba(0,0,0,.06);position:relative">
+          <svg width="95" height="90" viewBox="0 0 100 100" style="position:absolute;top:-95px;left:50%;transform:translateX(-50%)">
+            <text x="2" y="20" font-size="28" font-weight="900" fill="${C.gold}" font-family="serif">2</text>
+            <circle cx="48" cy="22" r="12" fill="none" stroke="#333" stroke-width="2.5"/>
+            <circle cx="44" cy="20" r="2" fill="#333"/>
+            <circle cx="52" cy="20" r="2" fill="#333"/>
+            <path d="M 40 15 Q 44 13 48 15" stroke="#333" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+            <path d="M 48 15 Q 52 13 56 15" stroke="#333" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+            <circle cx="48" cy="28" r="3" fill="none" stroke="#333" stroke-width="1.8"/>
+            <line x1="48" y1="34" x2="48" y2="58" stroke="#333" stroke-width="2.5"/>
+            <path d="M 48 42 Q 30 34 26 26" stroke="#333" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+            <path d="M 48 42 Q 66 34 70 26" stroke="#333" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+            <line x1="48" y1="58" x2="38" y2="85" stroke="#333" stroke-width="2.5" stroke-linecap="round"/>
+            <line x1="48" y1="58" x2="58" y2="85" stroke="#333" stroke-width="2.5" stroke-linecap="round"/>
+            <!-- ampoule -->
+            <path d="M 82 22 Q 82 15 76 15 Q 70 15 70 22 Q 70 28 75 32 L 75 38 L 89 38 L 89 32 Q 94 28 94 22 Q 94 15 88 15 Q 82 15 82 22" fill="${C.yellow}" stroke="${C.gold}" stroke-width="2" stroke-linejoin="round"/>
+            <line x1="77" y1="40" x2="87" y2="40" stroke="${C.gold}" stroke-width="2" stroke-linecap="round"/>
+            <line x1="78" y1="43" x2="86" y2="43" stroke="${C.gold}" stroke-width="2" stroke-linecap="round"/>
+            <!-- rayons -->
+            <line x1="82" y1="10" x2="82" y2="5" stroke="${C.gold}" stroke-width="2" stroke-linecap="round"/>
+            <line x1="68" y1="14" x2="64" y2="10" stroke="${C.gold}" stroke-width="1.5" stroke-linecap="round"/>
+            <line x1="96" y1="14" x2="100" y2="10" stroke="${C.gold}" stroke-width="1.5" stroke-linecap="round"/>
+            <line x1="64" y1="24" x2="59" y2="24" stroke="${C.gold}" stroke-width="1.5" stroke-linecap="round"/>
+            <line x1="100" y1="24" x2="105" y2="24" stroke="${C.gold}" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+          <div style="font-size:clamp(8px,1.1vw,12px);font-weight:800;color:#333;text-transform:uppercase;letter-spacing:.3px;line-height:1.15;margin-bottom:.3em">Incomp&eacute;tence<br>Consciente</div>
+          <div style="background:rgba(255,255,255,.7);border:2px solid #333;border-radius:10px;padding:.3em .5em;font-size:clamp(7px,.95vw,10px);font-style:italic;color:#333;margin-bottom:.3em">&laquo; Je sais que je<br>ne sais pas &raquo;</div>
+          <div style="font-size:clamp(7px,.9vw,10px);font-weight:700;color:${C.gold};text-transform:uppercase">Prise de conscience</div>
+        </div>
+        
+        <!-- Phase 3 -->
+        <div style="flex:1;height:76%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;text-align:center;background:${C.rose};border-radius:12px 12px 0 0;padding:1.5% 1%;box-shadow:0 -4px 16px rgba(0,0,0,.06);position:relative">
+          <svg width="95" height="90" viewBox="0 0 100 100" style="position:absolute;top:-95px;left:50%;transform:translateX(-50%)">
+            <text x="2" y="20" font-size="28" font-weight="900" fill="${C.gold}" font-family="serif">3</text>
+            <circle cx="48" cy="22" r="12" fill="none" stroke="#333" stroke-width="2.5"/>
+            <circle cx="44" cy="20" r="2" fill="#333"/>
+            <circle cx="52" cy="20" r="2" fill="#333"/>
+            <line x1="40" y1="15" x2="48" y2="17" stroke="#333" stroke-width="2" stroke-linecap="round"/>
+            <line x1="56" y1="17" x2="48" y2="15" stroke="#333" stroke-width="2" stroke-linecap="round"/>
+            <line x1="44" y1="28" x2="52" y2="28" stroke="#333" stroke-width="2" stroke-linecap="round"/>
+            <line x1="48" y1="34" x2="48" y2="58" stroke="#333" stroke-width="2.5"/>
+            <path d="M 48 42 Q 32 36 28 28" stroke="#333" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+            <path d="M 48 42 Q 64 36 68 28" stroke="#333" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+            <line x1="48" y1="58" x2="38" y2="85" stroke="#333" stroke-width="2.5" stroke-linecap="round"/>
+            <line x1="48" y1="58" x2="58" y2="85" stroke="#333" stroke-width="2.5" stroke-linecap="round"/>
+            <!-- nuage effort -->
+            <path d="M 72 14 Q 75 8 82 10 Q 87 5 94 10 Q 100 8 100 16 Q 100 20 95 22 Q 96 26 90 26 Q 84 28 80 24 Q 74 26 72 20 Q 69 17 72 14" fill="${C.violetSoft}" stroke="#333" stroke-width="1.5"/>
+            <text x="86" y="19" text-anchor="middle" font-size="7" font-weight="800" fill="#333">EFFORT</text>
+          </svg>
+          <div style="font-size:clamp(8px,1.1vw,12px);font-weight:800;color:#333;text-transform:uppercase;letter-spacing:.3px;line-height:1.15;margin-bottom:.3em">Comp&eacute;tence<br>Consciente</div>
+          <div style="background:rgba(255,255,255,.7);border:2px solid #333;border-radius:10px;padding:.3em .5em;font-size:clamp(7px,.95vw,10px);font-style:italic;color:#333;margin-bottom:.3em">&laquo; Je sais que<br>je sais &raquo;</div>
+          <div style="font-size:clamp(7px,.85vw,10px);color:#333;text-align:left">
+            <div>&bull; Attention</div>
+            <div>&bull; Effort</div>
+            <div>&bull; R&eacute;p&eacute;tition</div>
+          </div>
+        </div>
+        
+        <!-- Phase 4 -->
+        <div style="flex:1;height:94%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;text-align:center;background:${C.mint};border-radius:12px 12px 0 0;padding:1.5% 1%;box-shadow:0 -4px 16px rgba(0,0,0,.06);position:relative">
+          <svg width="95" height="90" viewBox="0 0 100 100" style="position:absolute;top:-95px;left:50%;transform:translateX(-50%)">
+            <text x="2" y="20" font-size="28" font-weight="900" fill="${C.gold}" font-family="serif">4</text>
+            <circle cx="48" cy="22" r="12" fill="none" stroke="#333" stroke-width="2.5"/>
+            <path d="M 42 20 Q 45 23 48 20" stroke="#333" stroke-width="2" fill="none" stroke-linecap="round"/>
+            <path d="M 48 20 Q 51 23 54 20" stroke="#333" stroke-width="2" fill="none" stroke-linecap="round"/>
+            <path d="M 42 27 Q 48 32 54 27" stroke="#333" stroke-width="2" fill="none" stroke-linecap="round"/>
+            <line x1="48" y1="34" x2="48" y2="58" stroke="#333" stroke-width="2.5"/>
+            <path d="M 38 48 Q 44 52 48 50 Q 52 52 58 48" stroke="#333" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+            <line x1="48" y1="58" x2="36" y2="85" stroke="#333" stroke-width="2.5" stroke-linecap="round"/>
+            <line x1="48" y1="58" x2="60" y2="85" stroke="#333" stroke-width="2.5" stroke-linecap="round"/>
+            <!-- nuage auto -->
+            <path d="M 68 14 Q 72 6 80 9 Q 86 4 94 9 Q 100 6 100 14 Q 100 20 95 22 Q 96 26 90 26 Q 84 28 80 24 Q 74 26 68 20 Q 65 17 68 14" fill="${C.mint}" stroke="#333" stroke-width="1.5"/>
+            <text x="84" y="19" text-anchor="middle" font-size="7" font-weight="800" fill="#333">AUTO</text>
+          </svg>
+          <div style="font-size:clamp(8px,1.1vw,12px);font-weight:800;color:#333;text-transform:uppercase;letter-spacing:.3px;line-height:1.15;margin-bottom:.3em">Comp&eacute;tence<br>Inconsciente</div>
+          <div style="background:rgba(255,255,255,.7);border:2px solid #333;border-radius:10px;padding:.3em .5em;font-size:clamp(7px,.95vw,10px);font-style:italic;color:#333;margin-bottom:.3em">&laquo; Je ne sais plus<br>que je sais &raquo;</div>
+          <div style="font-size:clamp(7px,.9vw,10px);font-weight:700;color:#333;font-style:italic">Automatisme &middot; Expertise</div>
+        </div>
+        
+      </div>
+    </div>`},
+
+  // 17 les différentes méthodes pédagogiques
+  { title:'Les différentes méthodes pédagogiques', sw:C.violetSoft, html:`
+    ${blobs([{c:C.violetSoft,s:'18%',t:'-7%',l:'85%'}])}
+    <h1 class="title">Les différentes méthodes pédagogiques</h1>
+    <div style="flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;padding:0 1%">
+      <!-- en-tête démarches -->
+      <div style="display:flex;gap:0;margin-bottom:0;border-radius:10px 10px 0 0;overflow:hidden">
+        <div style="flex:3;background:${C.gold};padding:1.2% 1%;text-align:center;font-weight:800;color:#fff;font-size:clamp(11px,1.4vw,17px);text-transform:uppercase;letter-spacing:.5px;border-right:2px solid #fff">Démarches Déductives</div>
+        <div style="flex:2;background:${C.gold};padding:1.2% 1%;text-align:center;font-weight:800;color:#fff;font-size:clamp(11px,1.4vw,17px);text-transform:uppercase;letter-spacing:.5px">Démarches Inductives</div>
+      </div>
+      <!-- tableau -->
+      <div style="display:flex;flex-direction:column;border:2px solid ${C.violetSoft};border-radius:0 0 10px 10px;overflow:hidden">
+        <!-- ligne des méthodes -->
+        <div style="display:flex;gap:0">
+          ${['Expositive','Démonstrative','Interrogative','Expérimentale','Active']
+            .map(m=>'<div style="flex:1;background:'+C.violet+';padding:1% .8%;text-align:center;font-weight:800;color:#fff;font-size:clamp(9px,1.2vw,14px);text-transform:uppercase;letter-spacing:.3px;border-right:1px solid rgba(255,255,255,.3)">'+m+'</div>').join('')}
+        </div>
+        <!-- ligne formateur -->
+        <div style="display:flex;gap:0;border-bottom:2px solid rgba(255,255,255,.6)">
+          <div style="flex:1;background:${C.violetSoft};padding:1.5% 1%;font-size:clamp(8px,1.05vw,12px);line-height:1.3;color:#333;border-right:1px solid rgba(255,255,255,.6)"><strong>Le formateur</strong> dispense son cours magistral</div>
+          <div style="flex:1;background:${C.violetSoft};padding:1.5% 1%;font-size:clamp(8px,1.05vw,12px);line-height:1.3;color:#333;border-right:1px solid rgba(255,255,255,.6)"><strong>Le formateur</strong> montre le geste professionnel à acquérir</div>
+          <div style="flex:1;background:${C.violetSoft};padding:1.5% 1%;font-size:clamp(8px,1.05vw,12px);line-height:1.3;color:#333;border-right:1px solid rgba(255,255,255,.6)"><strong>Le formateur</strong> pose des questions pour émerger ou construire le savoir</div>
+          <div style="flex:1;background:${C.violetSoft};padding:1.5% 1%;font-size:clamp(8px,1.05vw,12px);line-height:1.3;color:#333;border-right:1px solid rgba(255,255,255,.6)"><strong>Le formateur</strong> aide à la réflexion puis valide en dernier lieu</div>
+          <div style="flex:1;background:${C.violetSoft};padding:1.5% 1%;font-size:clamp(8px,1.05vw,12px);line-height:1.3;color:#333"><strong>Le formateur</strong> donne des consignes précises et aide à la prise de conscience. Il valide en dernier lieu.</div>
+        </div>
+        <!-- ligne apprenant -->
+        <div style="display:flex;gap:0">
+          <div style="flex:1;background:${C.violetSoft};padding:1.5% 1%;font-size:clamp(8px,1.05vw,12px);line-height:1.3;color:#333;border-right:1px solid rgba(255,255,255,.6);opacity:.85"><strong>L'apprenant</strong> est passif, prend des notes, mémorise</div>
+          <div style="flex:1;background:${C.violetSoft};padding:1.5% 1%;font-size:clamp(8px,1.05vw,12px);line-height:1.3;color:#333;border-right:1px solid rgba(255,255,255,.6);opacity:.85"><strong>L'apprenant</strong> est passif, il observe pour reproduire le geste</div>
+          <div style="flex:1;background:${C.violetSoft};padding:1.5% 1%;font-size:clamp(8px,1.05vw,12px);line-height:1.3;color:#333;border-right:1px solid rgba(255,255,255,.6);opacity:.85"><strong>L'apprenant</strong> est +/- actif selon que la question interroge sur la conscientisation ou non</div>
+          <div style="flex:1;background:${C.violetSoft};padding:1.5% 1%;font-size:clamp(8px,1.05vw,12px);line-height:1.3;color:#333;border-right:1px solid rgba(255,255,255,.6);opacity:.85"><strong>L'apprenant</strong> réalise des expériences pour en extraire une connaissance.</div>
+          <div style="flex:1;background:${C.violetSoft};padding:1.5% 1%;font-size:clamp(8px,1.05vw,12px);line-height:1.3;color:#333;opacity:.85"><strong>L'apprenant</strong> réalise les tâches données qui l'aide à construire du savoir</div>
+        </div>
+      </div>
+      <!-- légende -->
+      <div style="display:flex;justify-content:center;gap:24px;margin-top:1.2em">
+        <div style="display:flex;align-items:center;gap:8px"><div style="width:clamp(30px,4vw,50px);height:4px;background:${C.gold};border-radius:2px"></div><span style="font-size:clamp(9px,1.1vw,12px);color:#555;font-weight:600">Rôle du formateur décroissant →</span></div>
+        <div style="display:flex;align-items:center;gap:8px"><div style="width:clamp(30px,4vw,50px);height:4px;background:${C.violet};border-radius:2px"></div><span style="font-size:clamp(9px,1.1vw,12px);color:#555;font-weight:600">Autonomie de l'apprenant croissante →</span></div>
+      </div>
+    </div>`},
+
+  // 18 démarches (5 cards)
+  { title:'Les démarches pédagogiques', sw:C.mint, html:`
+    <h1 class="title">Les démarches pédagogiques</h1><div class="underline"></div>
+    <div class="grid g5 stagger">
+      ${[['<svg style="display:inline-block;vertical-align:middle;width:1em;height:1em" viewBox="0 0 20 20"><path d="M 4 8 L 4 12 L 7 12 L 13 16 L 13 4 L 7 8 Z" fill="none" stroke="#333" stroke-width="1.8" stroke-linejoin="round"/><path d="M 14 7 Q 17 10 14 13" fill="none" stroke="#333" stroke-width="1.5" stroke-linecap="round"/></svg> Expositive',['Transmission directe','Apport de contenu'],C.coralSoft,C.coral],
+         ['<svg style="display:inline-block;vertical-align:middle;width:1em;height:1em" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8" fill="none" stroke="#333" stroke-width="1.8"/><text x="10" y="14" text-anchor="middle" font-size="12" font-weight="bold" fill="#333">?</text></svg> Interrogative',['Questionnement','Maïeutique'],C.yellow,C.gold],
+         ['<svg style="display:inline-block;vertical-align:middle;width:1em;height:1em" viewBox="0 0 20 20"><path d="M 2 10 Q 10 3 18 10 Q 10 17 2 10" fill="none" stroke="#333" stroke-width="1.8"/><circle cx="10" cy="10" r="3" fill="none" stroke="#333" stroke-width="1.5"/><circle cx="10" cy="10" r="1" fill="#333"/></svg> Démonstrative',['Modéliser','Montrer puis faire'],C.rose,C.coral],
+         ['<svg style="display:inline-block;vertical-align:middle;width:1em;height:1em" viewBox="0 0 20 20"><path d="M 4 16 L 12 8 Q 11 5 13 3 Q 16 3 17 5 L 14 8 L 15 9 L 18 6 Q 18 9 15 11 L 7 19 Z" fill="none" stroke="#333" stroke-width="1.5" stroke-linejoin="round"/></svg> Active',['Produire','Expérimenter'],C.mint,C.green],
+         ['<svg style="display:inline-block;vertical-align:middle;width:1em;height:1em" viewBox="0 0 20 20"><path d="M 10 18 L 10 10" stroke="#333" stroke-width="1.8" stroke-linecap="round"/><path d="M 10 10 Q 4 6 6 2 Q 10 4 10 10" fill="none" stroke="#333" stroke-width="1.5"/><path d="M 10 12 Q 16 8 14 4 Q 10 6 10 12" fill="none" stroke="#333" stroke-width="1.5"/></svg> Expérientielle',['Vécu','Débrief'],C.violetSoft,C.violet]]
+        .map(d=>`<div class="card" style="background:${d[2]};padding:6% 5%"><h3 style="color:${d[3]};font-size:clamp(11px,1.4vw,17px)">${d[0]}</h3><ul>${d[1].map(x=>`<li>${x}</li>`).join('')}</ul></div>`).join('')}
+    </div>`},
+
+  // 19 choisir méthode (bullets)
+  { title:'Choisir la bonne méthode', sw:C.yellow, html:`
+    ${blobs([{c:C.yellow,s:'20%',t:'72%',l:'82%'}])}
+    <h1 class="title">Choisir la bonne méthode</h1><div class="underline"></div>
+    <div class="sub">Une méthode dépend de…</div>
+    <ul class="bullets stagger">
+      <li>L'objectif visé</li><li>Le public et son niveau d'autonomie</li>
+      <li>Le temps disponible</li><li>Les supports disponibles</li>
+    </ul>`},
+
+  // 14 escalier
+  { title:'L\'escalier pédagogique', sw:C.yellow, html:`
+    ${blobs([{c:C.yellow,s:'22%',t:'-8%',l:'82%'}])}
+    <h1 class="title">L'escalier pédagogique</h1><div class="underline"></div>
+    <div class="stairs stagger">
+      <div class="step" style="background:${C.yellow};color:${C.ink};height:34%">Du simple<br>au complexe</div>
+      <div class="step" style="background:${C.gold};height:54%">Du concret<br>à l'abstrait</div>
+      <div class="step" style="background:${C.coralSoft};color:${C.coral};height:74%">Du connu<br>au moins connu</div>
+      <div class="step" style="background:${C.coral};height:94%">Vers l'objectif<br>final</div>
+    </div>`},
+
+  // 23 réveil pédagogique (center emoji)
+  { title:'Réveil pédagogique', sw:C.gold, html:`
+    ${blobs([{c:C.yellow,s:'24%',t:'-8%',l:'-6%'},{c:C.coralSoft,s:'22%',t:'72%',l:'82%'}])}
+    <div class="center-em stagger">
+      <div class="em"><svg style="display:inline-block;vertical-align:middle;width:1em;height:1em" viewBox="0 0 20 20"><path d="M 11 2 L 5 11 L 9 11 L 8 18 L 15 9 L 11 9 Z" fill="none" stroke="#333" stroke-width="1.5" stroke-linejoin="round"/></svg></div>
+      <h1 class="title" style="margin:0">Réveil pédagogique</h1>
+      <p style="font-size:clamp(13px,1.7vw,21px);max-width:70%;color:var(--ink)">Mini-activité courte pour rebooster l'énergie et remettre le groupe en mouvement.</p>
+    </div>`},
+
+  // 21 techniques animation
+  { title:'Techniques d\'animation efficaces', sw:C.coralSoft, html:`
+    <h1 class="title">Techniques d'animation efficaces</h1><div class="underline"></div>
+    <div class="grid g3 stagger" style="grid-auto-rows:1fr">
+      ${['Questionnement (ouvert, relance, reformulation)','Brainstorming','Travaux en sous-groupes','Jeux de rôle','Mise en situation','Débriefing structuré']
+        .map((t,i)=>`<div class="card" style="background:${[C.coralSoft,C.yellow,C.mint,C.violetSoft,C.rose,C.mint][i]};align-items:center;justify-content:center"><h3 style="text-align:center;font-size:clamp(11px,1.5vw,18px)">${t}</h3></div>`).join('')}
+    </div>`},
+
+  // 22 règles lancer activité (number rows)
+  { title:'Règles pour lancer une activité', sw:C.violetSoft, html:`
+    <h1 class="title">Règles pour lancer une activité</h1><div class="underline"></div>
+    <div class="rows stagger" style="gap:1.6%">
+      ${['Annoncer l\'objectif','Donner la consigne (claire, courte)','Proposer un exemple','Préciser la durée','Vérifier la compréhension','Obtenir l\'accord du groupe']
+        .map((t,i)=>`<div class="row" style="padding:1.1% 2.2%"><span class="b" style="background:${[C.coral,C.gold,C.green,C.violet,C.coral,C.gold][i]}">${i+1}</span><p>${t}</p></div>`).join('')}
+    </div>`},
+
+  // 24 évaluer (4 cards)
+  { title:'Évaluer les apprentissages', sw:C.mint, html:`
+    <h1 class="title">Évaluer les apprentissages</h1><div class="underline"></div>
+    <div class="grid g4 stagger">
+      <div class="card" style="background:${C.coralSoft}"><h3 style="color:${C.coral}"><svg style="display:inline-block;vertical-align:middle;width:1em;height:1em" viewBox="0 0 20 20"><circle cx="8" cy="8" r="5" fill="none" stroke="#333" stroke-width="1.8"/><line x1="12" y1="12" x2="17" y2="17" stroke="#333" stroke-width="2" stroke-linecap="round"/></svg> Diagnostique</h3><ul><li>Avant la formation</li><li>Repérer les acquis</li><li>Ajuster le parcours</li></ul></div>
+      <div class="card" style="background:${C.yellow}"><h3 style="color:${C.gold}"><svg style="display:inline-block;vertical-align:middle;width:1em;height:1em" viewBox="0 0 20 20"><line x1="3" y1="17" x2="3" y2="3" stroke="#333" stroke-width="1.5"/><line x1="3" y1="17" x2="17" y2="17" stroke="#333" stroke-width="1.5"/><rect x="5" y="12" width="3" height="5" fill="none" stroke="#333" stroke-width="1.2"/><rect x="9" y="8" width="3" height="9" fill="none" stroke="#333" stroke-width="1.2"/><rect x="13" y="5" width="3" height="12" fill="none" stroke="#333" stroke-width="1.2"/></svg> Formative</h3><ul><li>En cours</li><li>Réguler</li><li>Donner des repères</li></ul></div>
+      <div class="card" style="background:${C.mint}"><h3 style="color:${C.green}"><svg style="display:inline-block;vertical-align:middle;width:1em;height:1em" viewBox="0 0 20 20"><path d="M 3 10 L 8 15 L 17 4" fill="none" stroke="#333" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg> Sommative</h3><ul><li>À l'issue</li><li>Valider les acquis</li><li>Certification</li></ul></div>
+      <div class="card" style="background:${C.violetSoft}"><h3 style="color:${C.violet}"><svg style="display:inline-block;vertical-align:middle;width:1em;height:1em" viewBox="0 0 20 20"><ellipse cx="10" cy="9" rx="6" ry="7" fill="none" stroke="#333" stroke-width="1.8"/><line x1="10" y1="16" x2="10" y2="19" stroke="#333" stroke-width="2"/><line x1="6" y1="19" x2="14" y2="19" stroke="#333" stroke-width="1.8" stroke-linecap="round"/></svg> Auto & pairs</h3><ul><li>Auto-évaluation</li><li>Feedback croisé</li></ul></div>
+    </div>`},
+
+  // 25 atelier 3
+  atelier('<svg style="display:inline-block;vertical-align:middle;width:1em;height:1em" viewBox="0 0 20 20"><line x1="3" y1="17" x2="3" y2="3" stroke="#333" stroke-width="1.5"/><line x1="3" y1="17" x2="17" y2="17" stroke="#333" stroke-width="1.5"/><rect x="5" y="12" width="3" height="5" fill="none" stroke="#333" stroke-width="1.2"/><rect x="9" y="8" width="3" height="9" fill="none" stroke="#333" stroke-width="1.2"/><rect x="13" y="5" width="3" height="12" fill="none" stroke="#333" stroke-width="1.2"/></svg>','Atelier 3 · Créer un outil d\'évaluation',
+    ['Créez un mini-outil d\'évaluation pour la séquence que vous avez conçue',
+     'Exigence : au moins un critère observable et mesurable',
+     'Format libre : grille, quiz, carte mentale, question ouverte…'],'15 min'),
+
+  // 26 gérer rythme
+  { title:'Gérer le rythme', sw:C.yellow, html:`
+    ${blobs([{c:C.yellow,s:'20%',t:'-7%',l:'82%'}])}
+    <h1 class="title">Gérer le rythme</h1><div class="underline"></div>
+    <ul class="bullets stagger">
+      <li>Varier les séquences (apport / activité / échange)</li>
+      <li>Prévoir des pauses régulières</li>
+      <li>Observer les signaux de fatigue</li>
+      <li>Relancer au bon moment</li>
+    </ul>`},
+
+  // 18 objectif formation / OPG / OPP
+  { title:'Objectif de formation et objectifs pédagogiques', sw:C.violetSoft, html:`
+    <h1 class="title">Objectif de formation & objectifs pédagogiques</h1><div class="underline"></div>
+    <div class="grid g3 stagger">
+      <div class="card" style="background:${C.coralSoft}"><h3 style="color:${C.coral}"><svg style="display:inline-block;vertical-align:middle;width:1em;height:1em" viewBox="0 0 20 20"><circle cx="10" cy="7" r="4" fill="none" stroke="#333" stroke-width="1.8"/><path d="M 10 11 L 10 18" stroke="#333" stroke-width="1.8" stroke-linecap="round"/></svg> Objectif de formation</h3><ul><li>Finalité globale</li><li>Cadre général</li><li>Visible pour le commanditaire</li></ul></div>
+      <div class="card" style="background:${C.yellow}"><h3 style="color:${C.gold}"><svg style="display:inline-block;vertical-align:middle;width:1em;height:1em" viewBox="0 0 20 20"><path d="M 2 8 L 10 4 L 18 8 L 10 12 Z" fill="none" stroke="#333" stroke-width="1.5"/><line x1="18" y1="8" x2="18" y2="14" stroke="#333" stroke-width="1.5"/><path d="M 5 10 L 5 14 Q 10 17 15 14 L 15 10" fill="none" stroke="#333" stroke-width="1.5"/></svg> OPG</h3><ul><li>Ce que l'apprenant saura faire</li><li>Observable et mesurable</li><li>Verbe d'action</li></ul></div>
+      <div class="card" style="background:${C.violetSoft}"><h3 style="color:${C.violet}"><svg style="display:inline-block;vertical-align:middle;width:1em;height:1em" viewBox="0 0 20 20"><line x1="5" y1="2" x2="5" y2="18" stroke="#333" stroke-width="1.8"/><line x1="15" y1="2" x2="15" y2="18" stroke="#333" stroke-width="1.8"/><line x1="5" y1="6" x2="15" y2="6" stroke="#333" stroke-width="1.5"/><line x1="5" y1="10" x2="15" y2="10" stroke="#333" stroke-width="1.5"/><line x1="5" y1="14" x2="15" y2="14" stroke="#333" stroke-width="1.5"/></svg> OPP</h3><ul><li>Étapes intermédiaires</li><li>Jalons de progression</li><li>Évaluation formative</li></ul></div>
+    </div>`},
+
+  // 16 SMART (interactive letters)
+  { title:'Formuler un objectif SMART', sw:C.coral, interactive:'letters', html:`
+    <h1 class="title">Formuler un objectif SMART</h1><div class="underline"></div>
+    <div class="letters stagger">
+      ${[['S','Spécifique',C.coralSoft,C.coral,'Un seul résultat clairement défini'],
+         ['M','Mesurable',C.yellow,C.gold,'Un critère chiffrable ou observable'],
+         ['A','Atteignable',C.rose,C.coral,'Réalisable avec les moyens donnés'],
+         ['R','Réaliste',C.mint,C.green,'Pertinent et accepté par l\'apprenant'],
+         ['T','Temporel',C.violetSoft,C.violet,'Borné dans le temps']]
+        .map(l=>`<div class="letter"><div class="circ" style="background:${l[2]};color:${l[3]}">${l[0]}</div><div class="lab" style="color:${l[3]}">${l[1]}</div><div class="desc">${l[4]}</div></div>`).join('')}
+    </div>
+    <div style="text-align:center;color:var(--muted);font-style:italic;font-size:clamp(10px,1.3vw,16px)">Un verbe d'action observable · un résultat concret · un critère de réussite</div>
+    <div class="hint">☝ cliquez chaque lettre pour révéler sa définition</div>`},
+
+  // 17 atelier 1
+  atelier('<svg style="display:inline-block;vertical-align:middle;width:1em;height:1em" viewBox="0 0 20 20"><path d="M 4 16 L 3 17 L 4 16 L 15 5 L 17 3 L 17 5 L 6 16 Z" fill="none" stroke="#333" stroke-width="1.5" stroke-linejoin="round"/><line x1="13" y1="5" x2="15" y2="7" stroke="#333" stroke-width="1.5"/></svg>','Atelier 1 · Écrire un objectif pédagogique',
+    ['En binôme, reformulez un objectif de formation en objectif pédagogique observable',
+     'Utilisez un verbe d\'action précis (ex. : rédiger, distinguer, construire…)',
+     'Vérifiez : est-il SMART ?'],'15 min'),
+
+  // 28 atelier fil rouge
+  atelier('<svg style="display:inline-block;vertical-align:middle;width:1em;height:1em" viewBox="0 0 20 20"><path d="M 2 6 L 2 16 L 18 16 L 18 6 L 10 6 L 8 4 L 2 4 Z" fill="none" stroke="#333" stroke-width="1.8" stroke-linejoin="round"/></svg>','Atelier fil rouge · Construire un scénario complet',
+    ['Choisissez un cas formation dans votre contexte professionnel',
+     'Construisez un scénario pédagogique complet (gabarit fourni)',
+     'Sous-groupes de 3 personnes','L\'animateur circule et accompagne'],'30 min'),
+
+  // 29 micro-animation
+  atelier('<svg style="display:inline-block;vertical-align:middle;width:1em;height:1em" viewBox="0 0 20 20"><rect x="7" y="2" width="6" height="10" rx="3" fill="none" stroke="#333" stroke-width="1.8"/><path d="M 4 10 Q 4 16 10 16 Q 16 16 16 10" fill="none" stroke="#333" stroke-width="1.5"/><line x1="10" y1="16" x2="10" y2="19" stroke="#333" stroke-width="1.5"/></svg>','Micro-animation · Présenter une séquence',
+    ['Chaque équipe présente une séquence courte (5 à 8 minutes)',
+     'Le groupe joue le rôle d\'apprenants',
+     'Les observateurs utilisent la grille de la diapo suivante',
+     'Feedback structuré après chaque passage'],'10 min'),
+
+  // 30 grille observation
+  { title:'Grille d\'observation', sw:C.mint, html:`
+    <h1 class="title">Grille d'observation</h1><div class="underline"></div>
+    <div class="grid g5 stagger" style="grid-auto-rows:1fr">
+      ${['Clarté de la consigne','Cohérence objectif / méthode','Gestion du temps','Posture du formateur','Qualité du débrief']
+        .map((t,i)=>`<div class="card" style="background:${[C.coralSoft,C.yellow,C.mint,C.violetSoft,C.rose][i]};align-items:center;justify-content:center"><h3 style="text-align:center;font-size:clamp(10px,1.35vw,16px)">${t}</h3></div>`).join('')}
+    </div>`},
+
+  // 20 atelier 2
+  atelier('<svg style="display:inline-block;vertical-align:middle;width:1em;height:1em" viewBox="0 0 20 20"><circle cx="8" cy="8" r="5" fill="none" stroke="#333" stroke-width="1.8"/><line x1="12" y1="12" x2="17" y2="17" stroke="#333" stroke-width="2" stroke-linecap="round"/></svg>','Atelier 2 · Choisir une méthode',
+    ['À partir d\'un objectif pédagogique défini, choisissez :',
+     {s:'Une méthode pédagogique'},{s:'Une activité concrète'},{s:'Un support adapté'},{s:'Une modalité d\'évaluation'},
+     'Production en sous-groupes'],'20 min'),
+
+  // 27 dynamique de groupe
+  { title:'Gérer la dynamique de groupe', sw:C.coralSoft, html:`
+    ${blobs([{c:C.coralSoft,s:'20%',t:'72%',l:'-5%'}])}
+    <h1 class="title">Gérer la dynamique de groupe</h1><div class="underline"></div>
+    <ul class="bullets stagger">
+      <li>Faciliter la participation de tous</li>
+      <li>Recadrer sans casser la dynamique</li>
+      <li>Distribuer équitablement la parole</li>
+      <li>Répartir les temps de parole</li>
+    </ul>`},
+
+  // 33 débriefing (number rows)
+  { title:'Débriefing', sw:C.mint, html:`
+    <h1 class="title">Débriefing</h1><div class="underline"></div>
+    <div class="sub">Un bon débrief suit une progression :</div>
+    <div class="rows stagger" style="gap:1.8%">
+      ${[['Faits','Ce qui s\'est passé',C.coral],['Ressentis','Ce qu\'on a vécu',C.gold],
+         ['Analyses','Ce qu\'on en tire',C.green],['Pistes d\'amélioration','Ce qu\'on va changer',C.violet]]
+        .map((o,i)=>`<div class="row"><span class="b" style="background:${o[2]}">${i+1}</span><p><b>${o[0]}</b> — ${o[1]}</p></div>`).join('')}
+    </div>
+    <div style="text-align:center;color:var(--muted);font-style:italic;font-size:clamp(10px,1.3vw,16px);margin-top:.6em">Faire parler le groupe avant d'apporter son regard.</div>`},
+
+  // 31 situations difficiles (4 cards)
+  { title:'Situations difficiles', sw:C.coral, html:`
+    <h1 class="title">Situations difficiles</h1><div class="underline"></div>
+    <div class="grid g4 stagger">
+      <div class="card" style="background:${C.coralSoft}"><h3 style="color:${C.coral}"><svg style="display:inline-block;vertical-align:middle;width:1em;height:1em" viewBox="0 0 20 20"><line x1="4" y1="4" x2="16" y2="16" stroke="#333" stroke-width="2" stroke-linecap="round"/><path d="M 6 8 L 6 12 L 9 12 L 13 15 L 13 5 L 9 8 Z" fill="none" stroke="#333" stroke-width="1.5" stroke-linejoin="round"/></svg> Silences</h3><ul><li>Accueillir</li><li>Reformuler</li><li>Relancer</li></ul></div>
+      <div class="card" style="background:${C.yellow}"><h3 style="color:${C.gold}"><svg style="display:inline-block;vertical-align:middle;width:1em;height:1em" viewBox="0 0 20 20"><rect x="7" y="2" width="6" height="10" rx="3" fill="none" stroke="#333" stroke-width="1.8"/><path d="M 4 10 Q 4 16 10 16 Q 16 16 16 10" fill="none" stroke="#333" stroke-width="1.5"/><line x1="10" y1="16" x2="10" y2="19" stroke="#333" stroke-width="1.5"/><line x1="16" y1="3" x2="18" y2="5" stroke="#333" stroke-width="2" stroke-linecap="round"/><line x1="16" y1="5" x2="18" y2="3" stroke="#333" stroke-width="2" stroke-linecap="round"/></svg> Monopolisation</h3><ul><li>Remercier</li><li>Ouvrir au groupe</li><li>Cadrer</li></ul></div>
+      <div class="card" style="background:${C.rose}"><h3 style="color:${C.coral}"><svg style="display:inline-block;vertical-align:middle;width:1em;height:1em" viewBox="0 0 20 20"><line x1="3" y1="3" x2="17" y2="17" stroke="#333" stroke-width="2" stroke-linecap="round"/><line x1="17" y1="3" x2="3" y2="17" stroke="#333" stroke-width="2" stroke-linecap="round"/><circle cx="10" cy="10" r="3" fill="none" stroke="#333" stroke-width="1.5"/></svg> Opposition</h3><ul><li>Accuser réception</li><li>Questionner</li><li>Désamorcer</li></ul></div>
+      <div class="card" style="background:${C.violetSoft}"><h3 style="color:${C.violet}"><svg style="display:inline-block;vertical-align:middle;width:1em;height:1em" viewBox="0 0 20 20"><path d="M 10 18 L 10 10 Q 4 10 4 6 Q 4 2 10 2 Q 16 2 16 6 Q 16 10 10 10" fill="none" stroke="#333" stroke-width="1.8"/><path d="M 7 6 Q 10 4 13 6" fill="none" stroke="#333" stroke-width="1.2"/><path d="M 7 8 Q 10 10 13 8" fill="none" stroke="#333" stroke-width="1.2"/></svg> Fatigue / hors sujet</h3><ul><li>Pause</li><li>Recadrage doux</li><li>Réveil péda.</li></ul></div>
+    </div>`},
+
+  // 32 DESC (interactive letters)
+  { title:'Méthode DESC', sw:C.violet, interactive:'letters', html:`
+    <h1 class="title">Méthode DESC</h1><div class="underline"></div>
+    <div class="letters stagger">
+      ${[['D','Décrire',C.coralSoft,C.coral,'Les faits objectivement'],
+         ['E','Exprimer',C.yellow,C.gold,'Son ressenti avec « je »'],
+         ['S','Suggérer',C.mint,C.green,'Une solution concrète'],
+         ['C','Conclure',C.violetSoft,C.violet,'En cherchant l\'accord']]
+        .map(l=>`<div class="letter"><div class="circ" style="background:${l[2]};color:${l[3]}">${l[0]}</div><div class="lab" style="color:${l[3]}">${l[1]}</div><div class="desc">${l[4]}</div></div>`).join('')}
+    </div>
+    <div class="hint">☝ cliquez chaque lettre pour révéler son rôle</div>`},
+
+  // 34 bilan
+  { title:'Bilan & évaluation', sw:C.coralSoft, html:`
+    ${blobs([{c:C.coralSoft,s:'14%',t:'-5%',l:'-4%'},{c:C.mint,s:'13%',t:'80%',l:'86%'}])}
+    <h1 class="title">Bilan & évaluation</h1><div class="underline"></div>
+    <div class="grid g4 stagger bilan">
+      <div class="card" style="background:${C.yellow};align-items:center;justify-content:center;text-align:center"><div class="ico"><svg style="display:inline-block;vertical-align:middle;width:1em;height:1em" viewBox="0 0 20 20"><path d="M 10 3 Q 15 3 15 8 Q 15 12 12 14 L 12 17 L 8 17 L 8 14 Q 5 12 5 8 Q 5 3 10 3" fill="none" stroke="#333" stroke-width="1.5"/><line x1="8" y1="18" x2="12" y2="18" stroke="#333" stroke-width="1.5"/><line x1="10" y1="3" x2="10" y2="1" stroke="#333" stroke-width="1.2"/><line x1="15" y1="5" x2="17" y2="4" stroke="#333" stroke-width="1.2"/><line x1="5" y1="5" x2="3" y2="4" stroke="#333" stroke-width="1.2"/></svg></div><h3>Ce que j'ai appris</h3></div>
+      <div class="card" style="background:${C.mint};align-items:center;justify-content:center;text-align:center"><div class="ico"><svg style="display:inline-block;vertical-align:middle;width:1em;height:1em" viewBox="0 0 20 20"><path d="M 14 4 Q 18 8 14 14 Q 10 18 4 14" fill="none" stroke="#333" stroke-width="1.8" stroke-linecap="round"/><path d="M 6 16 Q 2 12 6 6 Q 10 2 16 6" fill="none" stroke="#333" stroke-width="1.8" stroke-linecap="round"/><path d="M 14 2 L 16 6 L 12 6" fill="none" stroke="#333" stroke-width="1.5" stroke-linejoin="round"/></svg></div><h3>Ce que je réutilise dès demain</h3></div>
+      <div class="card" style="background:${C.coralSoft};align-items:center;justify-content:center;text-align:center"><div class="ico"><svg style="display:inline-block;vertical-align:middle;width:1em;height:1em" viewBox="0 0 20 20"><path d="M 4 16 L 12 8 Q 11 5 13 3 Q 16 3 17 5 L 14 8 L 15 9 L 18 6 Q 18 9 15 11 L 7 19 Z" fill="none" stroke="#333" stroke-width="1.5" stroke-linejoin="round"/></svg></div><h3>Ce que je dois encore travailler</h3></div>
+      <div class="card" style="background:${C.violetSoft};align-items:center;justify-content:center;text-align:center"><div class="ico"><svg style="display:inline-block;vertical-align:middle;width:1em;height:1em" viewBox="0 0 20 20"><path d="M 4 2 L 14 2 L 18 6 L 18 18 L 4 18 Z" fill="none" stroke="#333" stroke-width="1.5" stroke-linejoin="round"/><path d="M 14 2 L 14 6 L 18 6" fill="none" stroke="#333" stroke-width="1.5" stroke-linejoin="round"/><line x1="7" y1="10" x2="15" y2="10" stroke="#333" stroke-width="1.2"/><line x1="7" y1="13" x2="13" y2="13" stroke="#333" stroke-width="1.2"/></svg></div><h3>Évaluation de la formation</h3></div>
+    </div>
+    <div style="text-align:center;font-weight:700;color:${C.coral};font-size:clamp(12px,1.6vw,19px);margin-top:.6em;flex:none">Merci · Bon courage dans vos animations !</div>`},
+
+  // 35 QUIZ (post-formation revision)
+  { title:'Quiz de révision', sw:C.green, interactive:'quiz', html:`
+    <h1 class="title">Quiz de révision</h1><div class="underline"></div>
+    <div id="quizHost" class="quiz-wrap"></div>` }
+];
+
+function pillarDetail(num,name,emoji,bg,head,def,levers,inside){
+  return { title:num+'. '+name, sw:bg, html:`
+    ${blobs([{c:bg,s:'30%',t:'30%',l:'74%',o:.45}])}
+    <h1 class="title">${num}. ${name}</h1><div class="underline"></div>
+    <div class="pillar-body stagger">
+      <div class="card pillar-def" style="background:${bg}">
+        <div class="ico">${emoji}</div>
+        <p>${def}</p>
+      </div>
+      <div class="pillar-levers">
+        <h3 style="color:${head}">Comment l'activer</h3>
+        <ul>
+          ${levers.map(l=>`<li>${l}</li>`).join('')}
+        </ul>
+        <div class="pill-note" style="background:${head}">${inside}</div>
+      </div>
+    </div>`};
+}
+
+function atelier(emoji,titleTxt,items,time){
+  return { title:titleTxt, sw:C.coral, html:`
+    <div class="atelier">
+      <div class="banner"></div>
+      <h2>${emoji}  ${titleTxt}</h2>
+      <div class="softblob"></div>
+      <ul class="stagger">
+        ${items.map(it=> typeof it==='string'
+            ? `<li>${it}</li>`
+            : `<li class="sline" style="list-style:none">${it.s}</li>`).join('')}
+      </ul>
+      <div class="timer">⏱ ${time}</div>
+    </div>`};
+}
+
+/* ============ QUIZ DATA ============ */
+const quiz = [
+  { q:"Selon Dehaene, lequel n'est PAS un des 4 piliers de l'apprentissage ?",
+    opts:["Attention","Engagement actif","Compétition","Consolidation"], a:2,
+    fb:"Les 4 piliers sont : Attention, Engagement actif, Retour d'information, Consolidation." },
+  { q:"Un objectif pédagogique « SMART » doit notamment être…",
+    opts:["Subjectif","Mesurable","Modifiable","Secret"], a:1,
+    fb:"SMART = Spécifique, Mesurable, Atteignable, Réaliste, Temporel." },
+  { q:"L'adulte apprenant a surtout besoin de…",
+    opts:["Notes et classement","Sens et utilité immédiate","Longues théories","Silence total"], a:1,
+    fb:"L'adulte s'engage quand il perçoit le sens et une utilité transférable dès demain." },
+  { q:"L'évaluation réalisée AVANT la formation s'appelle…",
+    opts:["Sommative","Formative","Diagnostique","Certificative"], a:2,
+    fb:"L'évaluation diagnostique repère les acquis pour ajuster le parcours." },
+  { q:"Dans la méthode DESC, le « D » signifie…",
+    opts:["Décider","Décrire les faits","Déléguer","Débattre"], a:1,
+    fb:"DESC = Décrire, Exprimer, Suggérer, Conclure." },
+  { q:"Pour soutenir l'ATTENTION, on recommande de limiter un apport à environ…",
+    opts:["5 secondes","15 minutes","1 heure","Toute la matinée"], a:1,
+    fb:"Au-delà d'environ 15 min d'exposé continu, l'attention chute." },
+  { q:"Le pilier « Retour d'information » repose surtout sur…",
+    opts:["Punir l'erreur","Le feedback et le débriefing","Ignorer les erreurs","Noter en secret"], a:1,
+    fb:"L'erreur signalée et corrigée est le moteur de l'apprentissage." },
+  { q:"Un bon débriefing commence par…",
+    opts:["Les pistes d'amélioration","L'avis du formateur","Les faits, puis les ressentis","La note finale"], a:2,
+    fb:"Progression : Faits → Ressentis → Analyses → Pistes. On fait parler le groupe d'abord." },
+];
+
+/* ============ ENGINE ============ */
+const canvas = document.getElementById('canvas');
+let idx = 0;
+const total = slides.length;
+
+function render(){
+  canvas.innerHTML = slides.map((s,i)=>`<section class="slide ${i===idx?'active':''}" data-i="${i}">${s.html}</section>`).join('');
+  wire();
+  update();
+}
+function update(){
+  document.querySelectorAll('.slide').forEach((el,i)=>el.classList.toggle('active', i===idx));
+  document.getElementById('counter').textContent = (idx+1)+' / '+total;
+  document.getElementById('fill').style.width = ((idx+1)/total*100)+'%';
+  document.getElementById('title-mini').textContent = slides[idx].title;
+  document.querySelectorAll('.thumb').forEach((t,i)=>t.classList.toggle('cur',i===idx));
+  if(slides[idx].interactive==='quiz') initQuiz();
+}
+function go(n){ idx = Math.max(0,Math.min(total-1,n)); update(); }
+function next(){ go(idx+1) } function prev(){ go(idx-1) }
+
+function wire(){
+  // letters reveal
+  document.querySelectorAll('.slide.active .letter, .slide .letter').forEach(l=>{
+    l.onclick=()=>l.classList.toggle('open');
+  });
+  // pillar reveal card (def starts visible here; clicking toggles a subtle pop—kept simple)
+  document.querySelectorAll('.reveal-card').forEach(c=>{
+    c.classList.add('open'); // show by default for projection
+  });
+  // principes interactive cards
+  document.querySelectorAll('.slide.active .prin-card').forEach(card=>{
+    card.onclick=()=>{
+      const content=card.querySelector('.prin-content');
+      card.classList.toggle('open');
+      if(card.classList.contains('open')){
+        const h=content.scrollHeight;
+        content.style.maxHeight=h+'px';
+        content.style.opacity='1';
+      }else{
+        content.style.maxHeight='0';
+        content.style.opacity='0';
+      }
+    };
+  });
+  // phases de l'apprentissage
+  document.querySelectorAll('.slide.active .phase-box').forEach(box=>{
+    box.onclick=()=>{
+      document.querySelectorAll('.slide.active .phase-box').forEach(b=>{
+        b.classList.remove('active');
+        b.classList.add('hidden');
+      });
+      box.classList.remove('hidden');
+      box.classList.add('active');
+    };
+  });
+}
+
+/* QUIZ */
+let qi=0, qscore=0, qlock=false;
+function initQuiz(){
+  const host=document.getElementById('quizHost'); if(!host || host.dataset.init) return;
+  host.dataset.init='1'; qi=0; qscore=0; renderQ();
+  function renderQ(){
+    if(qi>=quiz.length){ result(); return; }
+    qlock=false;
+    const item=quiz[qi];
+    host.innerHTML=`
+      <div class="q-progress">Question ${qi+1} / ${quiz.length} · Score ${qscore}</div>
+      <div class="q-question">${item.q}</div>
+      <div class="q-options">
+        ${item.opts.map((o,i)=>`<div class="q-opt" data-i="${i}"><span class="mk">${String.fromCharCode(65+i)}</span><span>${o}</span></div>`).join('')}
+      </div>
+      <div class="q-feedback" id="qfb"></div>
+      <button class="q-next" id="qnext">Suivant ›</button>`;
+    host.querySelectorAll('.q-opt').forEach(opt=>{
+      opt.onclick=()=>{
+        if(qlock) return; qlock=true;
+        const chosen=+opt.dataset.i, correct=item.a;
+        const fb=document.getElementById('qfb');
+        host.querySelectorAll('.q-opt').forEach(o=>o.classList.add('disabled'));
+        if(chosen===correct){opt.classList.add('correct');qscore++;fb.textContent='✓ '+item.fb;fb.classList.remove('bad');}
+        else{opt.classList.add('wrong');host.querySelector(`.q-opt[data-i="${correct}"]`).classList.add('correct');
+             fb.textContent='✗ '+item.fb;fb.classList.add('bad');}
+        document.getElementById('qnext').classList.add('on');
+      };
+    });
+    document.getElementById('qnext').onclick=()=>{qi++;renderQ();};
+  }
+  function result(){
+    const pct=Math.round(qscore/quiz.length*100);
+    const msg = pct>=80?'Excellent — vous maîtrisez !':pct>=50?'Bien — quelques révisions et c\'est parfait.':'À revoir : reprenez les diapos clés.';
+    host.innerHTML=`<div class="q-result">
+      <div class="score">${qscore}/${quiz.length}</div>
+      <p style="font-size:clamp(13px,1.7vw,21px);font-weight:700">${msg}</p>
+      <p style="color:var(--muted)">${pct}% de bonnes réponses</p>
+      <button id="qretry">↻ Recommencer le quiz</button></div>`;
+    document.getElementById('qretry').onclick=()=>{host.dataset.init='';initQuiz();};
+  }
+}
+
+/* CONTROLS */
+document.getElementById('next').onclick=next;
+document.getElementById('prev').onclick=prev;
+document.getElementById('track').onclick=e=>{
+  const r=e.currentTarget.getBoundingClientRect();
+  go(Math.floor((e.clientX-r.left)/r.width*total));
+};
+document.addEventListener('keydown',e=>{
+  if(e.key==='ArrowRight'||e.key==='PageDown'||e.key===' '){e.preventDefault();next();}
+  else if(e.key==='ArrowLeft'||e.key==='PageUp'){prev();}
+  else if(e.key==='Home'){go(0);} else if(e.key==='End'){go(total-1);}
+  else if(e.key.toLowerCase()==='f'){toggleFull();}
+  else if(e.key.toLowerCase()==='g'){toggleThumbs();}
+  else if(e.key==='Escape'){document.getElementById('thumbs').classList.remove('show');}
+});
+// swipe
+let tx=0;
+canvas.addEventListener('touchstart',e=>tx=e.touches[0].clientX,{passive:true});
+canvas.addEventListener('touchend',e=>{const dx=e.changedTouches[0].clientX-tx; if(Math.abs(dx)>45){dx<0?next():prev();}},{passive:true});
+// click halves to navigate (but not on interactive elements)
+canvas.addEventListener('click',e=>{
+  if(e.target.closest('.letter,.q-opt,.q-next,.reveal-card,#qretry,a,button')) return;
+  const r=canvas.getBoundingClientRect();
+  (e.clientX-r.left > r.width*0.5) ? next() : prev();
+});
+
+function toggleFull(){
+  if(!document.fullscreenElement){document.documentElement.requestFullscreen?.();flashMode('Plein écran');}
+  else{document.exitFullscreen?.();}
+}
+document.getElementById('full').onclick=toggleFull;
+
+function flashMode(t){const m=document.getElementById('mode');m.textContent=t;m.classList.add('show');setTimeout(()=>m.classList.remove('show'),1100);}
+
+/* THUMBNAILS */
+const thumbs=document.getElementById('thumbs');
+function buildThumbs(){
+  document.getElementById('thumbGrid').innerHTML = slides.map((s,i)=>`
+    <div class="thumb" data-i="${i}">
+      <div class="swatch" style="background:${s.sw}"></div>
+      <span class="tn">${i+1}</span>
+      <span class="tt">${s.title}</span>
+    </div>`).join('');
+  document.querySelectorAll('.thumb').forEach(t=>t.onclick=()=>{go(+t.dataset.i);toggleThumbs(false);});
+}
+function toggleThumbs(force){
+  const show = force===undefined ? !thumbs.classList.contains('show') : force;
+  thumbs.classList.toggle('show',show);
+  document.querySelectorAll('.thumb').forEach((t,i)=>t.classList.toggle('cur',i===idx));
+}
+document.getElementById('grid').onclick=()=>toggleThumbs();
+document.getElementById('closeThumbs').onclick=()=>toggleThumbs(false);
+
+/* INIT */
+render();
+buildThumbs();
+canvas.focus();
+</script>
+</body>
+</html>
